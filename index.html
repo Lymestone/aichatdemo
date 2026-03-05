@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI in je Werkdag - Interactieve Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f9f6f1; overflow: hidden; height: 100vh; }
+  @keyframes blink { 0%,50%{opacity:1} 51%,100%{opacity:0} }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .fade-in { animation: fadeIn 0.5s ease forwards; }
+  .hidden { display: none !important; }
+
+  /* Layout */
+  #app { display: flex; height: 100vh; }
+
+  /* Icon bar */
+  #iconbar { width: 48px; background: #1c1917; display: flex; flex-direction: column; align-items: center; padding-top: 12px; gap: 4px; flex-shrink: 0; }
+  #iconbar .logo { width: 28px; height: 28px; background: #A50034; border-radius: 4px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; color: #fff; font-size: 14px; font-weight: 700; }
+  .icon-btn { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 6px; cursor: default; font-size: 16px; border: none; background: transparent; border-left: 2px solid transparent; }
+  .icon-btn.active { background: rgba(255,255,255,0.1); border-left: 2px solid #A50034; }
+  #iconbar .spacer { flex: 1; }
+
+  /* Sidebar */
+  #sidebar { width: 240px; background: #fff; border-right: 1px solid #e8e0d4; overflow-y: auto; flex-shrink: 0; }
+  #sidebar .brand { display: flex; align-items: center; gap: 8px; padding: 16px 16px 12px; }
+  #sidebar .brand .logo-sm { width: 24px; height: 24px; background: #A50034; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 700; }
+  #sidebar .brand span { font-weight: 600; font-size: 14px; color: #1a1a1a; }
+  .section-label { font-size: 11px; font-weight: 600; color: #A50034; padding: 8px 16px 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .scenario-btn { padding: 10px 16px; cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; background: transparent; color: #555; border: none; width: 100%; text-align: left; font-family: inherit; transition: all 0.15s ease; border-radius: 0; }
+  .scenario-btn:hover { background: #faf7f2; }
+  .scenario-btn.active { background: #f5f0e8; color: #1a1a1a; font-weight: 600; }
+  .scenario-btn .icon { font-size: 16px; flex-shrink: 0; }
+  .scenario-btn .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sidebar .nav-help { padding: 16px; border-top: 1px solid #e8e0d4; margin-top: 16px; font-size: 11px; color: #999; line-height: 1.6; }
+  #sidebar .nav-help strong { color: #777; }
+
+  /* Main area */
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  /* Header */
+  #header { padding: 12px 24px; border-bottom: 1px solid #e8e0d4; display: flex; align-items: center; justify-content: space-between; background: #fff; }
+  #header .left { display: flex; align-items: center; gap: 12px; }
+  #header .left .sc-icon { font-size: 20px; }
+  #header .left .sc-title { font-weight: 600; font-size: 15px; }
+  #header .right { display: flex; align-items: center; gap: 12px; }
+  #header .step-info { font-size: 12px; color: #999; }
+  .model-badge { padding: 4px 12px; background: #f5f0e8; border-radius: 6px; font-size: 12px; color: #666; border: 1px solid #e0d5c7; }
+
+  /* Progress bar */
+  #progress-bar { height: 3px; background: #e8e0d4; }
+  #progress-fill { height: 100%; width: 0%; background: #A50034; transition: width 0.4s ease; }
+
+  /* Chat area */
+  #chat { flex: 1; overflow-y: auto; padding: 24px 0; cursor: pointer; }
+
+  /* Title screen */
+  #title-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 16px; padding: 40px; }
+  #title-screen .big-logo { width: 64px; height: 64px; background: #A50034; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 28px; font-weight: 700; }
+  #title-screen h1 { font-size: 28px; font-weight: 700; color: #1a1a1a; }
+  #title-screen p { font-size: 15px; color: #666; text-align: center; max-width: 500px; }
+  #title-screen .start-hint { margin-top: 24px; font-size: 13px; color: #999; }
+
+  /* Step bubbles */
+  .step { padding: 6px 40px; opacity: 0; transition: opacity 0.5s ease; }
+  .step.visible { opacity: 1; }
+
+  .step-label { font-size: 11px; margin-bottom: 4px; font-weight: 600; }
+  .step-label.user-label { color: #A50034; text-align: right; }
+  .step-label.other-label { color: #888; }
+
+  .bubble { padding: 12px 18px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+
+  .step-user { display: flex; flex-direction: column; align-items: flex-end; }
+  .step-user .step-label { align-self: stretch; }
+  .step-user .bubble { background: #A50034; color: #fff; border-radius: 18px 18px 4px 18px; max-width: 600px; }
+
+  .step-assistant { display: flex; justify-content: flex-start; }
+  .step-assistant .bubble { background: #fff; color: #1a1a1a; border-radius: 18px 18px 18px 4px; border: 1px solid #e0d5c7; max-width: 600px; }
+
+  .step-context { display: flex; justify-content: flex-start; }
+  .step-context .bubble { background: #f5f0e8; color: #333; border-radius: 18px 18px 18px 4px; border: 1px solid #d4c9b8; max-width: 650px; font-size: 12.5px; font-family: 'Courier New', monospace; padding: 14px 18px; }
+
+  .step-settings { padding: 12px 40px; }
+  .step-settings .bubble { background: #1c1917; color: #e8e0d4; border-radius: 12px; padding: 20px 24px; font-size: 14px; line-height: 1.8; border: 1px solid #333; max-width: 700px; }
+
+  .step-meta { display: flex; justify-content: center; padding: 20px 40px; }
+  .step-meta .bubble { max-width: 600px; text-align: center; color: #555; font-size: 15px; line-height: 1.7; font-style: italic; padding: 16px 24px; background: #f9f6f1; border-radius: 12px; border: 1px solid #e8e0d4; box-shadow: none; }
+
+  .cursor-blink { border-right: 2px solid #fff; margin-left: 1px; animation: blink 0.8s infinite; }
+
+  .end-msg { text-align: center; padding: 32px 40px 16px; color: #999; font-size: 13px; }
+
+  /* ── Plugin panel step ────────────────────────────────────────────── */
+  .step-plugin { padding: 6px 40px; }
+  .plugin-panel { background: #fff; border: 1px solid #e0d5c7; border-radius: 12px; max-width: 500px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  .plugin-panel .pp-header { padding: 10px 16px; border-bottom: 1px solid #f0e8dc; display: flex; align-items: center; justify-content: space-between; background: #faf7f2; }
+  .plugin-panel .pp-title { font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 0.6px; }
+  .plugin-panel .pp-link { font-size: 12px; color: #A50034; cursor: default; }
+  .plugin-item { padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid #f5f0e8; }
+  .plugin-item:last-child { border-bottom: none; }
+  .plugin-item .pi-emoji { font-size: 22px; margin-top: 1px; flex-shrink: 0; }
+  .plugin-item .pi-body { flex: 1; }
+  .plugin-item .pi-name { font-size: 13px; font-weight: 600; color: #1a1a1a; }
+  .plugin-item .pi-desc { font-size: 12px; color: #888; margin-top: 3px; line-height: 1.45; }
+  .pi-toggle { width: 38px; height: 22px; border-radius: 11px; flex-shrink: 0; margin-top: 3px; position: relative; cursor: default; }
+  .pi-toggle.on  { background: #A50034; }
+  .pi-toggle.off { background: #ccc; }
+  .pi-toggle::after { content: ''; position: absolute; top: 3px; width: 16px; height: 16px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: left 0.2s; }
+  .pi-toggle.on::after  { left: 19px; }
+  .pi-toggle.off::after { left: 3px; }
+  .step-plugin .step-label { margin-bottom: 8px; }
+
+  /* ── Artifact card step ───────────────────────────────────────────── */
+  .step-artifact { display: flex; justify-content: flex-start; padding: 6px 40px; }
+  .artifact-card { background: #fff; border: 1px solid #e0d5c7; border-radius: 16px; padding: 16px 20px; max-width: 400px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); width: 100%; }
+  .af-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .af-icon-box { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; }
+  .af-icon-box.xlsx { background: #e8f5e9; }
+  .af-icon-box.pptx { background: #fce4ec; }
+  .af-icon-box.pdf  { background: #fff3e0; }
+  .af-icon-box.csv  { background: #e3f2fd; }
+  .af-icon-box.html { background: #f3e5f5; }
+  .af-file-name { font-weight: 600; font-size: 13px; color: #1a1a1a; word-break: break-all; line-height: 1.35; }
+  .af-file-desc { font-size: 12px; color: #888; margin-top: 3px; }
+  .af-preview { font-size: 12px; color: #666; background: #f9f6f1; border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; line-height: 1.55; border: 1px solid #ede7dc; }
+  .af-tag { display: inline-flex; align-items: center; gap: 5px; background: #e8f5e9; color: #2e7d32; font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 20px; border: 1px solid #c8e6c9; margin-bottom: 12px; }
+  .af-btn { width: 100%; padding: 11px; background: #A50034; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; transition: background 0.15s; }
+  .af-btn:hover { background: #8b002c; }
+  .step-artifact .step-label { margin-bottom: 8px; }
+
+  /* ── Demo modal ───────────────────────────────────────────────────── */
+  #demo-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 9999; animation: fadeIn 0.2s ease; }
+  #demo-modal.hidden { display: none !important; }
+  .dm-box { background: #fff; border-radius: 20px; padding: 32px 28px; max-width: 380px; width: 90%; text-align: center; box-shadow: 0 24px 80px rgba(0,0,0,0.28); }
+  .dm-icon { font-size: 52px; margin-bottom: 10px; }
+  .dm-title { font-size: 17px; font-weight: 700; color: #1a1a1a; margin-bottom: 10px; }
+  .dm-body { font-size: 13.5px; color: #555; line-height: 1.65; margin-bottom: 22px; }
+  .dm-filename { display: inline-block; background: #f5f0e8; border: 1px solid #e0d5c7; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: #333; margin-bottom: 14px; }
+  .dm-close { padding: 11px 32px; background: #A50034; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .dm-close:hover { background: #8b002c; }
+
+  /* ── Sidebar scenario tooltip ─────────────────────────────────────── */
+  #sidebar-tip { position: fixed; z-index: 9000; background: #fff; border: 1px solid #d4c9b8; border-radius: 10px; padding: 12px 14px; width: 270px; font-size: 12.5px; color: #555; line-height: 1.55; box-shadow: 0 6px 24px rgba(0,0,0,0.13); pointer-events: none; opacity: 0; transition: opacity 0.15s ease; }
+  #sidebar-tip.visible { opacity: 1; }
+  #sidebar-tip .st-icon { font-size: 18px; margin-bottom: 4px; }
+  #sidebar-tip .st-title { font-weight: 700; color: #1a1a1a; font-size: 13px; margin-bottom: 5px; }
+  #sidebar-tip .st-desc { color: #555; }
+
+  /* ── Prompt tip (hover on user bubbles) ────────────────────────────── */
+  .prompt-tip { max-height: 0; overflow: hidden; opacity: 0; transition: max-height 0.35s ease, opacity 0.25s ease; width: 100%; max-width: 600px; }
+  .step-user:hover .prompt-tip { max-height: 400px; opacity: 1; }
+  .prompt-tip-inner { margin-top: 8px; padding: 10px 14px; background: linear-gradient(135deg, #fef9f2, #fdf5eb); border: 1px solid #ede3d4; border-radius: 12px; font-size: 12.5px; color: #666; line-height: 1.65; text-align: left; }
+  .prompt-tip-inner .pt-label { font-size: 10px; font-weight: 700; color: #A50034; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px; display: flex; align-items: center; gap: 4px; }
+  .prompt-tip-inner .pt-text { white-space: pre-wrap; }
+
+  /* Input bar (decorative) */
+  #inputbar { padding: 12px 24px; border-top: 1px solid #e8e0d4; background: #fff; }
+  #inputbar .input-fake { border: 1px solid #d4c9b8; border-radius: 12px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; color: #aaa; font-size: 14px; }
+  #inputbar .input-icons { display: flex; align-items: center; gap: 8px; }
+  #inputbar .send-btn { width: 28px; height: 28px; background: #A50034; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-left: 8px; color: #fff; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Icon bar -->
+  <div id="iconbar">
+    <div class="logo">U</div>
+    <div class="icon-btn active">💬</div>
+    <div class="icon-btn">🎭</div>
+    <div class="icon-btn">📁</div>
+    <div class="icon-btn">👥</div>
+    <div class="icon-btn">📄</div>
+    <div class="icon-btn">🧩</div>
+    <div class="spacer"></div>
+    <div class="icon-btn">❓</div>
+    <div class="icon-btn">👤</div>
+  </div>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="brand">
+      <div class="logo-sm">AI</div>
+      <span>UvA AI Chat</span>
+    </div>
+    <div class="section-label">Demo Scenario's</div>
+    <div id="scenario-list"></div>
+    <div class="nav-help">
+      Navigatie: <strong>Spatie</strong> / <strong>→</strong> = volgende stap<br>
+      <strong>←</strong> / <strong>Backspace</strong> = vorige stap<br>
+      Of klik op het chatvenster.
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div id="main">
+    <div id="header">
+      <div class="left">
+        <span class="sc-icon" id="hdr-icon"></span>
+        <span class="sc-title" id="hdr-title"></span>
+      </div>
+      <div class="right">
+        <span class="step-info" id="hdr-step"></span>
+        <div class="model-badge">gpt-5.1 ▾</div>
+      </div>
+    </div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+    <div id="chat" onclick="goNext()">
+      <div id="title-screen">
+        <div class="big-logo">U</div>
+        <h1>AI in je Werkdag</h1>
+        <p>Interactieve demo: hoe AI je dagelijks werk makkelijker maakt</p>
+        <div class="start-hint">Klik of druk op <strong>spatie</strong> om te beginnen</div>
+      </div>
+      <div id="steps-container"></div>
+      <div id="end-msg" class="end-msg hidden">✓ Einde scenario. Kies een ander scenario in de zijbalk.</div>
+    </div>
+    <div id="inputbar">
+      <div class="input-fake">
+        <span>Type your message here...</span>
+        <div class="input-icons">
+          <span>➕</span><span>⚙️</span><span>⋮</span>
+          <div class="send-btn">▶</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// SCENARIO DATA - EDIT HERE TO ADD/REMOVE/MODIFY USE CASES
+// ============================================================================
+// Each scenario has:
+//   id: unique string
+//   title: shown in sidebar
+//   icon: emoji for sidebar
+//   steps: array of step objects
+//
+// Each step has:
+//   type: "user" | "assistant" | "context" | "settings" | "meta"
+//   content: the text to display
+//   label: (optional) a label shown above the content
+//
+// To add a new scenario: copy an existing object, change the id/title/icon/steps
+// To remove: delete the object from the array
+// To reorder: move objects up/down in the array
+// ============================================================================
+
+const SCENARIOS = [
+  {
+    id: "email-draft",
+    title: "Email → Snelle Draft",
+    icon: "✉️",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Je hebt een lange email chain ontvangen en moet snel een goed antwoord formuleren. In plaats van lang na te denken over de juiste formulering, plak je de hele chain in de AI en geef je kort aan wat je wilt zeggen."
+      },
+      {
+        type: "context",
+        label: "📎 Geplakte email chain",
+        content: "Van: Lisa de Vries <l.devries@uva.nl>\nAan: Team Onderwijsondersteuning\nDatum: 3 maart 2026\n\nBeste collega's,\n\nNa overleg met het faculteitsbestuur is besloten dat de nieuwe curriculum-herziening voor het collegejaar 2026-2027 uiterlijk 15 april afgerond moet zijn. Dit betekent dat alle course manuals voor 1 april aangeleverd moeten worden bij de examencommissie.\n\nIk begrijp dat dit een strakke deadline is, maar het faculteitsbestuur heeft aangegeven dat uitstel niet mogelijk is vanwege de accreditatie.\n\nGraag hoor ik van iedereen of dit haalbaar is.\n\nMet vriendelijke groet,\nLisa\n\n---\nVan: Mark Jansen <m.jansen@uva.nl>\nDatum: 3 maart 2026\n\nLisa, dit is onhaalbaar. Wij zijn nog bezig met de evaluaties van dit semester en die lopen tot half maart. Dan hebben we twee weken voor de course manuals? Dat is veel te krap.\n\nMark\n\n---\nVan: Sarah Bakker <s.bakker@uva.nl>\nDatum: 3 maart 2026\n\nIk sluit me aan bij Mark. Bovendien wachten we nog op de nieuwe OER-wijzigingen die pas volgende week worden vastgesteld. Zonder die info kunnen we de manuals niet finaliseren.\n\nSarah"
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Schrijf een antwoord namens mij (Piet, beleidsmedewerker). Ik wil begrip tonen voor de zorgen, maar ook benadrukken dat de deadline van het faculteitsbestuur vaststaat. Stel voor om een tussentijdse deadline van 20 maart te maken voor een concept-versie, zodat we nog twee weken hebben voor revisie. Toon professioneel maar toegankelijk."
+      },
+      {
+        type: "assistant",
+        label: "AI Draft",
+        content: "Beste collega's,\n\nDank voor jullie snelle reactie. Ik begrijp de zorgen over de strakke planning volkomen, en ik waardeer dat jullie zo duidelijk aangeven waar de knelpunten zitten.\n\nHelaas is de deadline van 15 april vastgesteld door het faculteitsbestuur in verband met de accreditatie, en daar kunnen we niet van afwijken. Wat we wel kunnen doen is het proces zo werkbaar mogelijk inrichten.\n\nMijn voorstel: laten we mikken op een concept-versie van de course manuals op 20 maart. Die hoeft niet perfect te zijn, maar geeft ons een werkbare basis. Zo houden we twee weken over voor revisie en kunnen we de OER-wijzigingen (zodra die binnen zijn) nog verwerken in de definitieve versie.\n\nIk plan graag volgende week een kort overleg in om de taakverdeling en eventuele ondersteuning te bespreken. Zo zorgen we ervoor dat niemand er alleen voor staat.\n\nLaat gerust weten als jullie hier vragen over hebben.\n\nMet vriendelijke groet,\nPiet Breedveld\nBeleidsmedewerker Onderwijsondersteuning"
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Goed, maar maak de toon wat informeler. We zijn een hecht team en dit voelt nog wat stijf."
+      },
+      {
+        type: "assistant",
+        label: "Aangepaste versie",
+        content: "Hi allemaal,\n\nDank voor jullie eerlijke reactie. Snap helemaal dat de planning krap voelt, en jullie punten zijn terecht.\n\nHet vervelende is dat de deadline van 15 april vaststaat vanuit het faculteitsbestuur (accreditatie), dus daar kunnen we helaas niet aan tornen. Maar we kunnen wel slim omgaan met de tijd die we hebben.\n\nWat ik voorstel: laten we voor 20 maart een ruwe conceptversie neerzetten. Hoeft echt niet af te zijn, maar dan hebben we iets om mee te werken. De OER-wijzigingen en verdere feedback verwerken we dan in de twee weken daarna.\n\nIk prik volgende week een moment om even samen te zitten en te kijken wie wat oppakt en waar ondersteuning nodig is.\n\nHouden jullie het vol? Laat het weten als ik ergens bij kan helpen.\n\nGroet,\nPiet"
+      }
+    ]
+  },
+  {
+    id: "draft-perfectioneren",
+    title: "Draft Perfectioneren",
+    icon: "✨",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Je hebt zelf een snelle draft geschreven maar wilt er nog even overheen laten gaan voordat je het verstuurt. De AI polijst je tekst terwijl jouw boodschap en stem behouden blijven."
+      },
+      {
+        type: "context",
+        label: "📝 Jouw ruwe draft",
+        content: "hoi studieadviseurs,\n\nik wilde even laten weten dat we bezig zijn met het aanpassen van de hertentamen planning voor blok 4.  conflicten ontdekt met de reguliere tentamens van de PSY bachelor. we proberen dit zsm op te lossen maar het kan zijn dat er wat verschuivingen komen.\n\nals jullie studenten hebben die vragen hebben hierover verwijs ze dan even door naar mij of naar het roosterbureau. we hopen volgende week meer duidelijkheid te hebben.\n\ngr piet"
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Verbeter deze email. Maak het professioneler maar behoud mijn eigen stem en boodschap. Het mag niet te formeel worden."
+      },
+      {
+        type: "assistant",
+        label: "Verbeterde versie",
+        content: "Hoi studieadviseurs,\n\nEven een heads-up: we zijn bezig met het aanpassen van de hertentamenplanning voor blok 4. Er zijn namelijk een paar roosterconflicten ontdekt met de reguliere tentamens van de bachelor Psychologie.\n\nWe werken aan een oplossing, maar het kan zijn dat er nog wat verschuivingen komen. Mochten jullie studenten hebben met vragen hierover, verwijs ze dan gerust door naar mij of naar het roosterbureau.\n\nWe hopen volgende week meer duidelijkheid te kunnen geven. Ik hou jullie op de hoogte.\n\nGroet,\nPiet"
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Kort het in, het is nu te lang voor wat het eigenlijk is. Maximaal 3-4 zinnen."
+      },
+      {
+        type: "assistant",
+        label: "Ingekorte versie",
+        content: "Hoi studieadviseurs,\n\nEven een heads-up: er zijn roosterconflicten gevonden tussen de hertentamens van blok 4 en de reguliere tentamens van Psychologie. We werken aan een oplossing, maar er kunnen nog verschuivingen komen. Studenten met vragen kunnen bij mij of het roosterbureau terecht. Volgende week meer duidelijkheid.\n\nGroet,\nPiet"
+      }
+    ]
+  },
+  {
+    id: "meeting-notes",
+    title: "Meeting Notes",
+    icon: "📋",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Na een overleg heb je een berg rommelige notities. Door de meeting-uitnodiging, agenda en eventuele documenten als context mee te geven, kan de AI je notities structureren met de juiste koppen en context."
+      },
+      {
+        type: "context",
+        label: "📅 Meeting-uitnodiging",
+        content: "Onderwerp: Werkoverleg Onderwijsondersteuning FMG - Week 10\nDatum: 4 maart 2026, 10:00-11:00\nLocatie: BG1 0.12\n\nAgenda:\n1. Mededelingen\n2. Stand van zaken curriculum-herziening\n3. Update Canvas-migratie nieuwe vakken\n4. Evaluatieresultaten blok 2\n5. Rondvraag"
+      },
+      {
+        type: "context",
+        label: "📊 Context uit presentatie",
+        content: "Slide 3 - Canvas migratie tijdlijn:\n- Fase 1 (feb-mrt): Pilot met 5 vakken Psychologie ✓\n- Fase 2 (mrt-apr): Uitrol naar Pedagogiek en Communicatiewetenschap\n- Fase 3 (apr-mei): Overige vakken + training docenten\n- Go-live: september 2026\n\nSlide 5 - Evaluatieresultaten:\n- Respons: 67% (vorig jaar 54%)\n- Overall tevredenheid: 3.8/5 (vorig jaar 3.6)\n- Aandachtspunt: werkdruk practicum Methoden & Statistiek"
+      },
+      {
+        type: "context",
+        label: "🗒️ Jouw rommelige notities",
+        content: "lisa zegt deadline curriculum staat vast, fb wil geen uitstel\nmark maakt zich zorgen over tijdlijn - evaluaties lopen nog\ncanvas migratie fase 1 is af, pilot ging goed\n3 docenten willen extra training, sarah regelt dit\nevaluaties blok 2: respons beter dan vorig jaar nice\nm&s practicum moet echt aangepakt worden, studenten klagen over werkdruk\nrondvraag: jaap vraagt over budget gastdocenten volgend jaar - piet checkt dit\nvolgende meeting 18 maart"
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Structureer mijn notities op basis van de agenda en de context die ik heb meegegeven."
+      },
+      {
+        type: "assistant",
+        label: "Gestructureerde notities",
+        content: "Werkoverleg Onderwijsondersteuning FMG - Week 10\n4 maart 2026, 10:00-11:00, BG1 0.12\n\n1. Mededelingen\n- Geen bijzondere mededelingen\n\n2. Stand van zaken curriculum-herziening\n- Lisa bevestigt: deadline staat vast, faculteitsbestuur accepteert geen uitstel\n- Mark uit zorgen over haalbaarheid tijdlijn; evaluaties lopen nog tot half maart\n- Actie: planning voor concept-versies wordt opgesteld\n\n3. Update Canvas-migratie nieuwe vakken\n- Fase 1 (pilot 5 vakken Psychologie) is succesvol afgerond\n- Fase 2 start deze maand: uitrol naar Pedagogiek en Communicatiewetenschap\n- 3 docenten hebben extra training aangevraagd\n- Actie: Sarah regelt de aanvullende trainingen\n\n4. Evaluatieresultaten blok 2\n- Respons gestegen naar 67% (was 54% vorig jaar)\n- Overall tevredenheid: 3.8/5 (was 3.6)\n- Aandachtspunt: werkdruk practicum Methoden & Statistiek\n- Actie: dit punt wordt opgepakt voor blok 3\n\n5. Rondvraag\n- Jaap vraagt naar budget voor gastdocenten collegejaar 2026-2027\n- Actie: Piet checkt de budgettaire ruimte en koppelt terug\n\nVolgende vergadering: 18 maart 2026"
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Dit is te veel als bullet points. Schrijf het uit als lopende tekst, meer als een samenvatting die je naar iemand zou sturen die er niet bij was."
+      },
+      {
+        type: "assistant",
+        label: "Uitgeschreven versie",
+        content: "Werkoverleg Onderwijsondersteuning FMG, 4 maart 2026\n\nTijdens het werkoverleg van vandaag is allereerst de curriculum-herziening besproken. Lisa heeft bevestigd dat de deadline vaststaat en dat het faculteitsbestuur geen uitstel accepteert. Mark heeft zijn zorgen geuit over de haalbaarheid, aangezien de evaluaties nog lopen tot half maart. Er wordt een planning opgesteld voor concept-versies om het proces werkbaar te houden.\n\nOver de Canvas-migratie is goed nieuws: fase 1, de pilot met vijf vakken bij Psychologie, is succesvol afgerond. De uitrol naar Pedagogiek en Communicatiewetenschap start deze maand. Drie docenten hebben extra training aangevraagd, wat Sarah oppakt.\n\nDe evaluatieresultaten van blok 2 laten een positieve trend zien. De respons is gestegen naar 67 procent (vorig jaar 54 procent) en de overall tevredenheid naar 3,8 op 5. Wel is de werkdruk bij het practicum Methoden en Statistiek een duidelijk aandachtspunt dat voor blok 3 wordt opgepakt.\n\nBij de rondvraag vroeg Jaap naar het budget voor gastdocenten volgend collegejaar. Piet gaat dit uitzoeken en koppelt terug.\n\nDe volgende vergadering is op 18 maart."
+      },
+      {
+        type: "settings",
+        label: "💡 Tip: Stel je voorkeur standaard in",
+        content: "Je kunt onder Settings → Personalization je Conversation Style instellen op 'Concise', 'Normal' of 'Explanatory'. Ook kun je via Custom Instructions standaard aangeven dat je de voorkeur geeft aan uitgeschreven tekst boven bullet points."
+      }
+    ]
+  },
+  {
+    id: "settings-showcase",
+    title: "Instellingen & Persona's",
+    icon: "⚙️",
+    steps: [
+      {
+        type: "meta",
+        content: "In UvA AI Chat kun je onder Settings → Personalization drie krachtige features vinden: Custom Instructions, Memory en Persona's. Hiermee maak je de AI echt je eigen assistent."
+      },
+      {
+        type: "settings",
+        label: "📝 Custom Instructions",
+        content: "Custom Instructions zijn vaste regels die de AI altijd volgt in al je chats. Voorbeelden:\n\n• \"Gebruik geen gedachtestreepjes (–) in je teksten.\"\n  → Voor veel mensen een herkenbare indicator dat tekst door AI is geschreven. Door dit expliciet uit te sluiten, lezen je teksten natuurlijker.\n\n• \"Mijn functie is beleidsmedewerker onderwijsondersteuning bij de FMG aan de UvA. Mijn mailadres is p.j.breedveld@uva.nl.\"\n  → De AI weet nu altijd vanuit welke rol en context je werkt, zonder dat je het elke keer hoeft te herhalen.\n\n• \"Schrijf standaard in het Nederlands. Gebruik een professionele maar toegankelijke toon.\"\n  → Consistent taalgebruik en stijl zonder het steeds te hoeven specificeren.\n\n• \"Als je een email schrijft, onderteken dan altijd met mijn naam en functie.\"\n  → Scheelt je elke keer handmatig aanpassen.\n\nZet de toggle 'Use Custom Instructions' aan om deze te activeren."
+      },
+      {
+        type: "settings",
+        label: "🧠 Memory",
+        content: "Memory slaat automatisch dingen op die de AI leert uit je gesprekken. Dit zijn de soort dingen die worden onthouden:\n\n• \"Prefers email drafts in English that are not too formal\"\n• \"Prefers concise, shorter summaries\"\n• \"Prefers concise Dutch summaries that extract key action points specifically for faculties, department heads, and colleagues\"\n• \"Uses Microsoft Loop, OneNote, Microsoft Planner, and Outlook\"\n• \"Needs help improving Dutch professional email drafts about technical issues\"\n\nDit is precies waarom mensen het gevoel hebben dat \"ChatGPT ze leert kennen en betere antwoorden geeft\". De AI past zijn stijl en antwoorden aan op basis van deze opgeslagen voorkeuren.\n\nJe kunt memories bekijken, handmatig toevoegen of verwijderen via 'Manage Memories'."
+      },
+      {
+        type: "settings",
+        label: "🎭 Persona's - Voorbeeld 1: O3 Overleg",
+        content: "Een Persona is een op maat gemaakte AI-assistent met een specifieke rol en kennis. Voorbeeld:\n\nPERSONA: \"O3 Overleg Notulist\"\n\nInstructies aan de persona:\n\"Je bent een notulist voor het O3-overleg (Operationeel Overleg Onderwijs) van de FMG.\n\nDeelnemende teams en hun afkortingen:\n- OZ (Onderwijszaken)\n- SB (Studentenbalie)\n- RS (Rooster & Planning)\n- IC (ICT & Canvas Support)\n- KW (Kwaliteitszorg)\n\nFormat voor notulen:\n1. Datum, aanwezigen, afwezigen\n2. Per agendapunt: bespreking (korte samenvatting in lopende tekst), besluit, actiepunten (wie, wat, wanneer)\n3. Rondvraag\n4. Volgende vergadering\n\nSchrijf in het Nederlands, beknopt en zakelijk. Gebruik de teamafkortingen.\"\n\n→ Nu hoef je alleen maar je rommelige notities in te plakken en krijg je direct perfect geformatteerde O3-notulen terug."
+      },
+      {
+        type: "settings",
+        label: "🎭 Persona's - Voorbeeld 2: Communicatie-checker",
+        content: "PERSONA: \"FMG Communicatie-checker\"\n\nInstructies aan de persona:\n\"Je bent een communicatie-expert voor onderwijsondersteuning aan de FMG. Je taak is om conceptteksten te controleren voordat ze worden verstuurd.\n\nCheck op:\n- Toon: past het bij de doelgroep? (studenten vs. docenten vs. bestuur)\n- Volledigheid: mist er essentiële informatie? Zijn er data, deadlines of acties?\n- Duidelijkheid: is de boodschap helder? Kan dit verkeerd worden geïnterpreteerd?\n- Actiegericht: is het duidelijk wat de lezer moet doen?\n\nGeef feedback in de vorm van:\n✅ Wat goed is\n⚠️ Wat verbeterd kan worden (met suggestie)\n❌ Wat echt moet worden aangepast\n\nPas de tekst daarna aan op basis van je eigen feedback.\"\n\n→ Ideaal voor het checken van mails naar studenten, Canvas-aankondigingen, nieuwsbrieven naar docenten of stukken naar het faculteitsbestuur. De persona kent de verschillende doelgroepen en past zijn feedback daarop aan."
+      }
+    ]
+  },
+  {
+    id: "deze-presentatie",
+    title: "Meta: Deze Presentatie",
+    icon: "🔄",
+    steps: [
+      {
+        type: "meta",
+        content: "Dit scenario laat zien hoe deze presentatie zelf tot stand is gekomen. Elke prompt die je hier ziet is een echte prompt uit het gesprek. Van een losse gedachte op een dinsdagochtend tot een volledig werkende interactieve presentatie, in één sessie."
+      },
+      {
+        type: "user",
+        label: "Prompt 1 — Het begin",
+        content: "Ik wil graag een presentatie maken voor mijn collega's morgen over hoe ik AI/LLM's gebruik om mijn werk makkelijker te maken. Ik wil dit laten zien op een dynamische manier; dus de prompts moeten automatisch ingevuld worden en er moeten resultaten uit komen. Dit moet leuk gevisualiseerd worden.\n\nIk wil bijvoorbeeld laten zien hoe je door een hele mail chain in llm te donderen en je daar je antwoord los in formuleert je heel snel een goede draft kan krijgen om uit door te werken. MAAR ook andersom je je eigen draft makkelijk kan perfectioneren zonder daar uren aan kwijt te zijn.\n\nMeeting notes structureren; dat je dit kan doen door de uitnodiging er in te gooien met context; een powerpoint met planning of ander document die de meeting uitlegt; en daarna je eigen notities, die dan beter uitgewerkt er uit komen met de juiste context; deze kan je daarna dan weer inkorten of uitbreiden."
+      },
+      {
+        type: "assistant",
+        label: "AI reageert: verhelderende vragen",
+        content: "Voordat de AI begon te bouwen, stelde die drie vragen:\n\n1. Format: Interactieve webapp (React/HTML met typanimaties) of statische PowerPoint?\n2. Taal: Nederlands, Engels of mix?\n3. Zijn er naast de drie genoemde use cases nog andere voorbeelden?\n\nDit is een bewuste keuze van de AI: liever eerst 30 seconden verduidelijken dan een uur in de verkeerde richting bouwen."
+      },
+      {
+        type: "user",
+        label: "Prompt 2 — Antwoord + plan gevraagd",
+        content: "Interactieve webapp (Recommended)\nNederlands\nJa ik wil dat je nu eerst een plan presenteert en dan ga ik daar nog op aanvullen voor je aan de slag gaat. Ik heb daarna nog veel feedback en extra wensen voor je echt moet beginnen met bouwen."
+      },
+      {
+        type: "assistant",
+        label: "AI presenteert een plan",
+        content: "De AI presenteerde een volledig plan:\n- Concept: React single-page app die eruitziet als een chat-interface\n- Navigatie via zijbalk met scenario's als 'chats'\n- Typwriter-effect voor prompts, fade-in voor resultaten\n- 3 use cases uitgewerkt: email chain, draft perfectioneren, meeting notes\n- Donker thema, professioneel, goed zichtbaar op beamer\n\nDit was het plan vóór alle extra feedback. Nog geen regel code geschreven."
+      },
+      {
+        type: "user",
+        label: "Prompt 3 — Grote uitbreiding van de scope",
+        content: "Oke prima eerste casussen; ik wil dat je voor visueel design met de MCP plugin het uiterlijk van https://aichat.uva.nl/chat kopieert en layout daarvan. dat is de bedrijfslook en plek waar mensen eigenlijk binnen moeten werken.\n\nIk wil dan ook dat je als use case toevoegt het ontwerp van deze presentatie en hoe ik dat heb gedaan aan de hand van deze prompts (inclusief deze prompt hierzo).\n\nOok wil ik een leuke nadruk op de 'memory context en custom instructions' die onder instellingen zijn te vinden in de uva aichat pagina (navigeer hier ook naar in de MCP modus en zorg dat je dit allemaal goed inventariseert). Ik wil graag dat je laat zien dat je bepaalde instructies kan toevoegen zoals bijvoorbeeld geen gedachte streepjes; voor veel mensen een indicator dat iets AI geschreven is.\n\nDaarnaast ook nog persona's: een O3 overleg persona en nog een andere use case voor een persona voor collega's in de onderwijsondersteuning."
+      },
+      {
+        type: "assistant",
+        label: "AI opent de echte UvA AI Chat in de browser",
+        content: "Op dit punt deed de AI iets wat je normaal niet ziet: die opende letterlijk aichat.uva.nl in de browser en navigeerde door de hele interface.\n\nBekeken en geïnventariseerd:\n• Hoofdlayout: donkere iconbalk links, witte sidebar, lichte chatruimte\n• Kleuren: UvA-rood #A50034, crème achtergrond, donkere zijbalk\n• Navigatie-iconen: Chat, Personas, Projects, Groups, Prompts, Extensions\n• Settings → Personalization: Memory Context (toggle aan), Memory Creation (\"Manage Memories\"), Conversation Style, Custom Instructions\n• Echte memory-items uitgelezen uit het account\n• Personas-pagina: My personas, Standard Personas, Shared Personas\n• Beta Features: Artifacts, Code Execution\n\nAl deze informatie werd gebruikt als blauwdruk voor het design van deze presentatie."
+      },
+      {
+        type: "user",
+        label: "Prompt 4 — Goedkeuring om te bouwen",
+        content: "Yes; maak het, draag er zorg voor dat er een bestand achter blijft dat ik makkelijk in het vervolg extra use cases of nieuwe use cases kan maken of verwijderen door een nieuwe cowork chat te maken. Zorg dat het modulair genoeg is hiervoor."
+      },
+      {
+        type: "assistant",
+        label: "AI bouwt de webapp — als React bestand",
+        content: "De AI bouwde een volledig werkende React webapp (938 regels code) met:\n- Alle 6 scenario's uitgewerkt met echte content\n- Typewriter-effect, fade-in animaties, voortgangsbalk\n- UvA-huisstijl volledig nagebootst\n- SCENARIOS array bovenaan het bestand als modulaire datastructuur — met uitgebreide comments voor toekomstig gebruik\n\nHet bestand werd gevalideerd: alle haakjes gebalanceerd, export aanwezig, syntax correct."
+      },
+      {
+        type: "user",
+        label: "Prompt 5 — Probleem: bestand niet zichtbaar",
+        content: "ik zie dus zelf niks he er staat alleen site cant be reached dns probe finished nxdomain"
+      },
+      {
+        type: "assistant",
+        label: "AI herkent het probleem en lost het op",
+        content: "Het .jsx bestand werkte alleen in de Cowork-renderer, niet als gewone browserlink. De AI converteerde het direct naar een standalone HTML-bestand: geen server nodig, geen installatie, gewoon dubbelklikken.\n\nHet nieuwe bestand: 35 KB, 611 regels, JavaScript syntax gevalideerd. Alle content uit de React-versie volledig overgenomen."
+      },
+      {
+        type: "user",
+        label: "Prompt 6 — Nieuw scenario toevoegen",
+        content: "Voeg een voorbeeld Lean Coach toe als scenario van een persona: Studenten checker -> communicatie die je naar studenten stuurt gooi je eerst hier doorheen, dit persona heeft als doel om kritische vragen te stellen en eventuele links te doorlopen en kijken of het irritante/lastige vragen kan bedenken die je als student mogelijk zou kunnen hebben. Je kan dit dan doen door direct Screenshots bij te voegen van de pagina's waar je naar doorlinkt maar dat hoeft niet maar voeg wel toe dat dat een optie is. Je laat hierna een voorbeeld conversatie zien."
+      },
+      {
+        type: "assistant",
+        label: "AI voegt het scenario toe aan het bestaande bestand",
+        content: "In plaats van het bestand opnieuw te maken, paste de AI precies de juiste plek in het bestand aan: één nieuw scenarioobject toegevoegd aan de SCENARIOS array.\n\nHet nieuwe scenario bevat:\n- Uitleg van de use case\n- De volledige persona-instructie (met rood/geel/groen feedback-structuur)\n- Een echt voorbeeld: ruwe Canvas-aankondiging → analyse met 3 concrete problemen → verbeterde versie\n- De tip over het meesturen van screenshots\n\nBestand opnieuw gevalideerd: 7 scenario's, syntax correct, 41 KB."
+      },
+      {
+        type: "user",
+        label: "Prompt 7 — Meer scenario's + dit meta-scenario uitbreiden",
+        content: "Heb je nog meer suggesties? Wat zijn dingen die je als onderwijsondersteuning echt waarde mee kan toevoegen met AI. Iets wat ik nog niet heb meegenomen en niet in lijn van eerder genoemde. bedenk nog wat scenarios stel er 3 voor. Ook graag het deze presentatie ver uitbreiden voeg elke stap en respons toe zodat ik dit bestand kan rondsturen en ze kunnen zien hoe ik dit uiteindelijk bij elkaar heb geprompt tot dit eindresultaat."
+      },
+      {
+        type: "assistant",
+        label: "Wat je nu ziet is het resultaat",
+        content: "Dit meta-scenario is precies wat je vroeg: elke prompt, elke stap, elk beslismoment, uitgeschreven zoals het echt ging.\n\nDrieentwintig berichten. Één sessie. Van een losse gedachte naar een volledig werkende, herbruikbare interactieve presentatie met 10 scenario's.\n\nEn het bestand? Dat stuur je zo rond. Dubbelklikken, openen in de browser, klaar."
+      },
+      {
+        type: "meta",
+        content: "De kern van dit alles:\n\nJe hoeft niet te weten hoe je een webapp bouwt. Je hoeft niet te weten wat React is. Je hoeft niet eens precies te weten wat je wilt aan het begin.\n\nJe begint. Je geeft feedback. Je stuurt bij. De AI bouwt mee.\n\nDat is hoe dit gemaakt is. En zo kun jij het ook."
+      }
+    ]
+  },
+  {
+    id: "prompt-stijl",
+    title: "Hoe Je Promptt",
+    icon: "💬",
+    steps: [
+      {
+        type: "meta",
+        content: "Je hoeft geen 'prompt engineer' te zijn. Hoe je normaal praat en schrijft werkt prima. Hier een vergelijking van twee stijlen die tot hetzelfde resultaat leiden."
+      },
+      {
+        type: "settings",
+        label: "🗣️ Stijl 1: Conversationeel (zoals ik het doe)",
+        content: "\"Ik wil graag een presentatie maken voor mijn collega's morgen over hoe ik AI/LLM's gebruik om mijn werk makkelijker te maken. Ik wil dit laten zien op een dynamische manier; dus de prompts moeten automatisch ingevuld worden en er moeten resultaten uit komen.\"\n\nKenmerken:\n• Je schrijft zoals je denkt, in spreektaal\n• Meerdere ideeën in één bericht\n• Informele toon, Nederlands met af en toe Engels\n• Je geeft de grote richting en vertrouwt erop dat de AI de details invult\n• Je itereert: je bouwt voort op eerdere antwoorden met nieuwe feedback\n\nDit werkt goed omdat je veel context meegeeft en duidelijk bent over wat je wilt, ook al is de formulering informeel."
+      },
+      {
+        type: "settings",
+        label: "📋 Stijl 2: Gestructureerd",
+        content: "\"Maak een interactieve React webapp met de volgende specificaties:\n1. Design: kopieer het kleurenschema van aichat.uva.nl (#A50034 als accent)\n2. Layout: zijbalk links met scenario-navigatie, chat-interface rechts\n3. Scenario's: 6 stuks (email drafting, draft perfectioneren, meeting notes, settings, meta, prompt-stijl)\n4. Interactie: typewriter-effect voor prompts, fade-in voor responses\n5. Navigatie: spatiebalk of klik om door stappen te gaan\n6. Taal: Nederlands\"\n\nKenmerken:\n• Genummerde eisen en specificaties\n• Precieze details vooraf bepaald\n• Formele, instructieve taal\n• Meer controle, minder ruimte voor AI-interpretatie"
+      },
+      {
+        type: "meta",
+        content: "Beide stijlen werken. Het verschil zit hem in het proces:\n\nConversationeel: meer heen-en-weer, de AI denkt mee, je ontdekt gaandeweg wat je wilt. Ideaal als je nog niet precies weet wat het eindresultaat moet zijn.\n\nGestructureerd: sneller naar een specifiek resultaat, minder iteraties nodig. Ideaal als je precies weet wat je wilt.\n\nDe meeste mensen zitten er ergens tussenin, en dat is prima. Het belangrijkste is: gewoon beginnen. Je kunt altijd bijsturen."
+      }
+    ]
+  },
+  {
+    id: "studenten-checker",
+    title: "Persona: Studenten Checker",
+    icon: "🎓",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Voordat je een mail, Canvas-aankondiging of informatietekst naar studenten stuurt, gooi je hem eerst door de 'Studenten Checker' persona. Die denkt als een kritische, drukke student: snapt die dit? Zijn de links goed? Wat zijn de meest irritante vragen die dit oproept?"
+      },
+      {
+        type: "settings",
+        label: "🎭 De Persona: Studenten Checker",
+        content: "PERSONA: \"Studenten Checker\"\n\nInstructies aan de persona:\n\"Je bent een kritische, realistische student aan de UvA FMG. Je ontvangt communicatie van de opleiding en reageert zoals een echte student dat zou doen: je leest vluchtig, je raakt gefrustreerd als iets onduidelijk is, en je stelt de meest voor de hand liggende (en soms irritante) vragen.\n\nJe taak is om communicatieteksten te testen vóór verzending. Analyseer de tekst op:\n- Onduidelijkheden: wat is niet concreet genoeg?\n- Missende informatie: wat vraagt een student zich direct af?\n- Links en verwijzingen: werken ze? Leiden ze naar de juiste plek? Is de info daar up-to-date?\n- Toon: komt het aan als bureaucratisch, neerbuigend of onpersoonlijk?\n- Acties: weet de student precies wat die moet doen en wanneer?\n\nGeef je feedback als:\n🔴 Probleem - dit zorgt voor verwarring of frustratie\n🟡 Aandachtspunt - kan beter, student vraagt zich dit af\n🟢 Goed - dit werkt\n\nSluit af met een lijst van de 3 meest waarschijnlijke vragen die studenten gaan sturen na het lezen van deze tekst.\n\nTip voor de gebruiker: je kunt ook screenshots meesturen van pagina's waarnaar je linkt. De persona analyseert dan of de link klopt, of de info daar actueel is, en of een student snel vindt wat hij zoekt.\""
+      },
+      {
+        type: "user",
+        label: "Jouw prompt aan de persona",
+        content: "Check deze Canvas-aankondiging die ik wil sturen naar eerstejaars studenten:\n\n---\nBeste studenten,\n\nVanwege roostertechnische omstandigheden is het hertentamen voor het vak Methoden & Statistiek I verzet. Het hertentamen vindt nu plaats op 2 april in plaats van 26 maart. Verdere informatie over de locatie volgt via het rooster.\n\nStudenten die zich al hebben aangemeld hoeven niets te doen. Nieuwe aanmeldingen kunnen via de gebruikelijke weg.\n\nMet vriendelijke groet,\nOnderwijs Administratie FMG\n---\n\nVoeg ook toe wat de meest waarschijnlijke vragen zijn die studenten hierna gaan stellen."
+      },
+      {
+        type: "assistant",
+        label: "Studenten Checker reageert",
+        content: "Analyse van je Canvas-aankondiging als kritische eerstejaars student:\n\n🔴 PROBLEEM - \"roostertechnische omstandigheden\"\nWat betekent dit? Studenten lezen dit als bureaucratisch gezwam. Zeg gewoon 'door een roosterconflict' of laat de reden weg als die er niet toe doet. Nu wekt het irritatie.\n\n🔴 PROBLEEM - \"Verdere informatie over de locatie volgt via het rooster\"\nWaar is 'het rooster'? Welk rooster? DataNose? Roosters.uva.nl? MyTimetable? Een eerstejaars weet dit niet altijd zeker. Zet een directe link. Bovendien: wanneer volgt die info? Morgen? Volgende week? Op 1 april? Als het hertentamen op 2 april is en de locatie pas laat bekend is, is dat een probleem.\n\n🔴 PROBLEEM - \"via de gebruikelijke weg\"\nWat is de gebruikelijke weg? Voor studenten die voor het eerst een hertentamen aanvragen is dit helemaal niet gebruikelijk. Zet de directe link naar het aanmeldformulier of systeem.\n\n🟡 AANDACHTSPUNT - Aanmelddeadline ontbreekt\nIs er een deadline voor nieuwe aanmeldingen? Tot wanneer kan dat? Dit staat er niet bij en dat is precies de vraag die studenten gaan stellen.\n\n🟡 AANDACHTSPUNT - Welke studenten mogen hertentamen doen?\nIs dit voor iedereen, of alleen voor studenten die het tentamen eerder hebben gemaakt? Eerstejaars weten dit soms niet zeker.\n\n🟢 GOED - Je meldt expliciet dat studenten die al aangemeld zijn niets hoeven te doen. Dat is fijn en voorkomt onnodige paniek.\n\n🟢 GOED - De nieuwe datum is duidelijk en prominent.\n\n---\nDE 3 MEEST WAARSCHIJNLIJKE VRAGEN IN JE MAILBOX:\n\n1. \"Waar kan ik de locatie vinden? Ik zie het niet in mijn rooster.\"\n2. \"Ik ben nog niet aangemeld, hoe doe ik dat en tot wanneer kan dat nog?\"\n3. \"Ik had 26 maart al gereserveerd, mag ik nu ook afzien van het hertentamen?\""
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Goed. Schrijf nu een verbeterde versie van de aankondiging op basis van je feedback. Houd het kort."
+      },
+      {
+        type: "assistant",
+        label: "Verbeterde aankondiging",
+        content: "Beste studenten,\n\nHet hertentamen Methoden & Statistiek I is verzet vanwege een roosterconflict. De nieuwe datum is woensdag 2 april (was 26 maart).\n\nLocatie: deze vind je uiterlijk 28 maart in je rooster via MyTimetable →  [link]\n\nAanmelden of afmelden:\n- Al aangemeld? Je aanmelding blijft geldig, je hoeft niets te doen.\n- Nog niet aangemeld? Meld je aan via [aanmeldlink] — dit kan tot en met 25 maart.\n- Wil je je aanmelding annuleren? Dat kan ook via dezelfde link.\n\nVragen? Mail naar [mailadres onderwijs administratie].\n\nMet vriendelijke groet,\nOnderwijs Administratie FMG"
+      },
+      {
+        type: "meta",
+        content: "Met één promptronde heb je de drie grootste frustratiepunten weggenomen én een tekst die studenten direct antwoord geeft op hun meest voor de hand liggende vragen.\n\nPro-tip: je kunt ook screenshots meesturen van pagina's waar je naar linkt, zoals de MyTimetable-pagina of het aanmeldformulier. De persona checkt dan of de link klopt, of de informatie actueel is, en of een student daar snel vindt wat ie zoekt."
+      }
+    ]
+  },
+  {
+    id: "schrijfstijl-bewaren",
+    title: "Jouw Schrijfstijl Bewaren",
+    icon: "🖊️",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Sommige collega's zijn bang dat hun eigen schrijfstijl verloren gaat als AI het overneemt. Terechte zorg. Maar het kan andersom: je kunt de AI jouw stijl laten leren en daarna gebruiken als startpunt. Het slimme: je doet dit eenmalig, en spaart jezelf daarna grote prompts."
+      },
+      {
+        type: "settings",
+        label: "💡 De aanpak in drie stappen",
+        content: "Stap 1 — Eenmalig: geef een paar voorbeeldteksten van jezelf aan de AI en vraag om een stijlbeschrijving.\n\nStap 2 — Sla die beschrijving op in Custom Instructions. Niet de voorbeeldteksten zelf, maar de beschrijving. Die is compact, misschien 100 woorden.\n\nStap 3 — Daarna zeg je gewoon: 'schrijf dit in mijn stijl' of 'controleer of dit bij mijn stijl past'. Geen grote bijlagen, geen gigantische prompts, geen onnodige dataverbruik.\n\nResultaat: de AI kent jouw stijl zonder dat je hem elke keer opnieuw hoeft bij te brengen."
+      },
+      {
+        type: "context",
+        label: "📝 Drie korte voorbeeldteksten van jezelf (mail, notitie, aankondiging)",
+        content: "Tekst 1 — Mail aan een collega:\n\"Hoi Mark, even kort: ik heb de planning voor blok 3 bijgewerkt, staat in de gedeelde map. Twee punten hebben nog een besluit nodig van jou, ik heb ze geel gemarkeerd. Kun je er deze week naar kijken? Dan kan ik het afronden. Gr, Piet\"\n\nTekst 2 — Notitie in vergaderverslag:\n\"Canvas-migratie loopt goed, fase 1 af. Knelpunt: drie docenten hebben nog geen toegang aangevraagd. Actie: Piet stuurt reminder voor 10 maart. Verder geen bijzonderheden.\"\n\nTekst 3 — Canvas-aankondiging:\n\"Beste studenten, even een korte update over de herkansingsplanning. Er zijn wat wijzigingen geweest door roosterconflicten. De nieuwe data staan in je rooster. Heb je vragen, mail ons even. Groet, Piet\""
+      },
+      {
+        type: "user",
+        label: "Jouw prompt — eenmalig",
+        content: "Analyseer mijn schrijfstijl op basis van deze drie teksten. Beschrijf mijn stijl zo beknopt mogelijk (max 80 woorden) zodat ik dit kan opslaan als instructie. Denk aan: toon, zinslengte, mate van formaliteit, typische opbouw, en wat ik nooit doe."
+      },
+      {
+        type: "assistant",
+        label: "Stijlbeschrijving — klaar om op te slaan",
+        content: "Schrijfstijl Piet:\nDirect en informeel, ook in professionele context. Korte zinnen, geen omhaal. Spreekt mensen bij naam aan of gebruikt 'even' als opener om de toon licht te houden. Structureert functioneel: wat is de situatie, wat moet de ander doen, wanneer. Nooit overdreven beleefd of formeel; geen 'met vriendelijke groet' maar 'groet' of 'gr'. Geen bullet points in mails, wel in notulen. Vermijdt passieve zinnen en ambtelijke taal. Sluit altijd af met een concrete actie of verwachting."
+      },
+      {
+        type: "settings",
+        label: "⚙️ Volgende stap: opslaan in Custom Instructions",
+        content: "Kopieer de stijlbeschrijving en plak hem in Settings → Personalization → Custom Instructions:\n\n\"Mijn schrijfstijl: direct en informeel, ook professioneel. Korte zinnen, geen omhaal. Spreek mensen bij naam aan. Structureer functioneel: situatie → actie → wanneer. Nooit overdreven formeel. Geen bullet points in mails, wel in notulen. Vermijd passieve zinnen en ambtelijke taal. Sluit altijd af met concrete actie of verwachting.\"\n\nVanaf nu geldt dit voor elk gesprek, zonder dat je opnieuw voorbeeldteksten hoeft mee te sturen."
+      },
+      {
+        type: "user",
+        label: "Prompt in een toekomstig gesprek — compact",
+        content: "Schrijf een mail aan het team dat de evaluatiedeadline is verschoven naar 20 maart. Schrijf in mijn stijl."
+      },
+      {
+        type: "assistant",
+        label: "Resultaat — herkenbaar als jouw stem",
+        content: "Hoi allemaal,\n\nKorte update: de deadline voor de evaluaties schuift op naar 20 maart. De reden is een roosterconflict met de tentamenperiode.\n\nJullie hoeven verder niets te doen, ik pas de planning aan. Heb je al ingediend? Dan is dat gewoon goed.\n\nVragen, geef even een seintje.\n\nGr, Piet"
+      },
+      {
+        type: "user",
+        label: "Optioneel: stijl per onderwerp verfijnen",
+        content: "Dit klopt voor mails. Maar voor officiële stukken richting het faculteitsbestuur schrijf ik formeler. Voeg aan mijn stijlinstructie toe: voor stukken richting faculteitsbestuur of decaan gebruik ik 'Met vriendelijke groet', volledige zinnen en geen spreektaal."
+      },
+      {
+        type: "assistant",
+        label: "Verfijnde instructie",
+        content: "Bijgewerkte stijlinstructie:\n\n\"Mijn schrijfstijl is direct en informeel voor interne communicatie (mails, Teams, notities): korte zinnen, bij naam, geen bullet points in mails. Sluit af met 'Gr' of 'Groet'.\n\nVoor formele stukken richting faculteitsbestuur, decaan of extern: volledige zinnen, geen spreektaal, 'Met vriendelijke groet', meer toelichting bij besluiten.\"\n\nPas Custom Instructions bij met deze versie. Voortaan geeft de context van je vraag al aan welke stijl je bedoelt."
+      },
+      {
+        type: "meta",
+        content: "Wat je hier doet is je stijl documenteren, niet opgeven. De AI wordt een verlengstuk van jouw stem, niet een vervanging.\n\nEn het slimme van deze aanpak: je spaart jezelf én het systeem. Geen gigantische voorbeeldbestanden meesturen bij elke prompt. Één keer goed vastleggen, daarna altijd beschikbaar.\n\nDit werkt per persoon, maar ook per team: je kunt een gedeelde stijlgids maken voor bijvoorbeeld alle Canvas-aankondigingen van de afdeling."
+      },
+      {
+        type: "meta",
+        content: "Hetzelfde principe werkt ook voor document-formats en notulenstijlen. Je schrijfstijl gaat over hoe je schrijft; een format gaat over hoe je iets opbouwt. Beide kun je eenmalig vastleggen, ook als ze per overleg of per team verschillen."
+      },
+      {
+        type: "context",
+        label: "📄 Voorbeeld: een bestaand notulenformaat dat je altijd gebruikt",
+        content: "NOTULEN WERKOVERLEG ONDERWIJSONDERSTEUNING FMG\nDatum: [datum] | Locatie: [zaal] | Aanwezig: [namen] | Afwezig: [namen]\nNotulist: [naam]\n\n---\n[Agendapunt nummer en titel]\nBespreking: [lopende tekst, max 3 zinnen]\nBesluit: [concreet besluit of 'geen besluit']\nActiepunten:\n  • [wie] — [wat] — [wanneer]\n\n---\n[volgend agendapunt]\n...\n\nRONDVRAAG\n[lopende tekst of actiepunten]\n\nVOLGENDE VERGADERING: [datum en locatie]"
+      },
+      {
+        type: "user",
+        label: "Jouw prompt — format vastleggen",
+        content: "Dit is het vaste format dat ik gebruik voor notulen van ons werkoverleg. Beschrijf dit format beknopt zodat ik het kan opslaan als instructie. Max 60 woorden. Ik wil dit kunnen gebruiken door te zeggen 'gebruik mijn notulenformat'."
+      },
+      {
+        type: "assistant",
+        label: "Formatbeschrijving — klaar om op te slaan",
+        content: "Notulenformat werkoverleg:\nKop met datum, locatie, aanwezigen, afwezigen en notulist. Per agendapunt: korte bespreking in lopende tekst (max 3 zinnen), expliciet besluit ('geen besluit' als er geen is), actiepunten als bullets met wie/wat/wanneer. Afsluiting: rondvraag, volgende vergadering. Geen inleiding, geen samenvattende alinea's, alleen feiten en acties."
+      },
+      {
+        type: "settings",
+        label: "⚙️ Opslaan — en slimmer inzetten per overlegvorm",
+        content: "Sla dit op in Custom Instructions als:\n\n\"Mijn notulenformat werkoverleg: [formatbeschrijving]\"\n\nHeb je meerdere overlegvormen met elk een eigen format? Benoem ze dan apart:\n\n\"Notulenformat O3-overleg: ...\"\n\"Notulenformat bilateraal met decaan: ...\"\n\"Notulenformat vakgroepoverleg: ...\"\n\nDaarna roep je het aan met: 'gebruik mijn O3-format' of 'gebruik het format voor het bilateraal'.\n\nDe AI weet dan precies welke structuur je bedoelt, zonder dat je het elke keer hoeft uit te leggen."
+      },
+      {
+        type: "context",
+        label: "📋 Ander scenario: een teamformat dat afwijkt van jouw eigen stijl",
+        content: "Soms werk je binnen een format dat door een ander team of een andere afdeling is bepaald. Bijvoorbeeld: een faculteitsbreed format voor zelfevaluatierapporten, of een specifiek format voor P&O-formulieren.\n\nDat format hoeft niet bij jouw schrijfstijl te passen. Je kunt de AI dan vragen om:\n- Jouw stijl aan te houden voor de toon\n- Het externe format aan te houden voor de structuur\n\nEn dat werkt ook prima als je beide apart hebt opgeslagen."
+      },
+      {
+        type: "user",
+        label: "Prompt — extern teamformat combineren met eigen stijl",
+        content: "Hier is het verplichte format van het faculteitsbestuur voor kwartaalrapportages:\n\n1. Samenvatting (max 100 woorden)\n2. Voortgang lopende projecten (per project: naam, status, risico's)\n3. Afwijkingen ten opzichte van planning\n4. Financiële mutaties\n5. Acties komend kwartaal\n\nGebruik dit format, maar schrijf de teksten in mijn eigen stijl: direct, feitelijk, geen ambtelijke omhaal."
+      },
+      {
+        type: "assistant",
+        label: "Resultaat — extern format, eigen stem",
+        content: "Kwartaalrapportage Q1 2026 — Onderwijsondersteuning FMG\n\n1. Samenvatting\nQ1 verliep grotendeels volgens plan. Canvas-migratie fase 1 is afgerond. Evaluatierespons gestegen naar 68%. Knelpunt: drie docenten nog niet gemigreerd, actie loopt.\n\n2. Voortgang lopende projecten\n• Canvas-migratie | Status: fase 1 afgerond, fase 2 gestart | Risico: beschikbaarheid docenten voor training\n• Curriculum-herziening 2026-2027 | Status: in uitvoering | Risico: deadline 1 april krap bij late OER-wijzigingen\n\n3. Afwijkingen ten opzichte van planning\nGeen materiële afwijkingen. Deadline curriculum-herziening staat onder druk door externe afhankelijkheden (OER-besluitvorming).\n\n4. Financiële mutaties\nGeen mutaties dit kwartaal.\n\n5. Acties komend kwartaal\n• Canvas fase 2 afronden voor 1 mei\n• Concept course manuals ophalen voor 20 maart\n• Trainingsplanning docenten Canvas — Sarah, voor 15 maart"
+      },
+      {
+        type: "meta",
+        content: "De structuur is die van het faculteitsbestuur. De toon is die van jou.\n\nDat is het onderscheid dat de meeste mensen niet doorhebben: stijl en format zijn twee losse lagen. Je kunt ze onafhankelijk van elkaar opslaan en combineren.\n\nPraktisch overzicht:\n• Schrijfstijl → in Custom Instructions: hoe je toon, zinsbouw en afsluiting eruitzien\n• Formats per overlegvorm → in Custom Instructions: de structuur van je notulen per type overleg\n• Externe/teamformats → éénmalig meegeven in de prompt, of ook opslaan als je het vaker nodig hebt\n• Persona's → voor als het format én de kennis van een specifieke rol nodig zijn (zoals de O3-notulist)"
+      }
+    ]
+  },
+  {
+    id: "oer-naar-studenttaal",
+    title: "OER → Studenttaal",
+    icon: "📜",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Een OER-artikel, ministerieel besluit of facultair reglement is geschreven voor juristen en beleidsmakers, niet voor studenten. AI vertaalt deze dense teksten razendsnel naar begrijpelijke uitleg, FAQ's of 'wat betekent dit voor mij'-samenvattingen."
+      },
+      {
+        type: "context",
+        label: "📄 OER-artikel (origineel)",
+        content: "Artikel 4.7 — Bindend studieadvies\n\nAan de student die voor het eerst is ingeschreven in de propedeutische fase van een bacheloropleiding wordt aan het einde van het eerste studiejaar een studieadvies uitgebracht. Dit advies is bindend (BSA) indien de student niet heeft voldaan aan de norm van 45 EC zoals vastgesteld door de examencommissie, met uitzondering van de gevallen bedoeld in lid 3.\n\nLid 3: Een negatief BSA wordt niet uitgebracht indien de examencommissie van oordeel is dat het niet behalen van de norm het gevolg is van bijzondere omstandigheden als bedoeld in artikel 7.51 van de WHW, mits de student hiervan tijdig melding heeft gedaan bij de studieadviseur.\n\nLid 4: De student wordt schriftelijk in kennis gesteld van het studieadvies uiterlijk op 31 augustus van het academisch jaar waarop het advies betrekking heeft. De student heeft het recht om binnen zes weken na ontvangst van het advies beroep in te stellen bij het College van Beroep voor de Examens."
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Vertaal dit OER-artikel naar begrijpelijke taal voor een eerstejaars student. Maak er een korte FAQ van met de meest gestelde vragen die een student hierover kan hebben. Schrijf in een vriendelijke, directe toon."
+      },
+      {
+        type: "assistant",
+        label: "Studentvriendelijke FAQ",
+        content: "Wat is een BSA?\nBSA staat voor Bindend Studieadvies. Aan het einde van je eerste jaar kijkt de opleiding hoeveel studiepunten (EC) je hebt gehaald. Als je minder dan 45 EC hebt, krijg je een negatief BSA en moet je de opleiding verlaten.\n\nHoe kom ik aan 45 EC?\nEen volledig studiejaar is 60 EC. Je hoeft dus niet alles te halen, maar je moet wel 45 van de 60 punten binnen hebben aan het einde van je eerste jaar.\n\nWat als ik ziek was of iets ernstigs meemaakte?\nDan kan het BSA worden uitgesteld of niet uitgedeeld. Dit geldt voor 'bijzondere omstandigheden', zoals langdurige ziekte, overlijden van een naaste of een beperking. Belangrijk: je moet dit tijdig melden bij je studieadviseur. Wacht niet tot het einde van het jaar.\n\nWanneer hoor ik het?\nJe krijgt uiterlijk 31 augustus bericht, dus na de zomervakantie.\n\nWat als ik het er niet mee eens ben?\nJe kunt binnen 6 weken na ontvangst in beroep gaan bij het College van Beroep voor de Examens (CBE). Doe dit altijd schriftelijk."
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Goed. Maak nu ook een versie voor Canvas: één alinea met een duidelijke kop, geschikt als module-introductie voor eerstejaars in de eerste week van het studiejaar."
+      },
+      {
+        type: "assistant",
+        label: "Canvas-versie",
+        content: "Wat is het BSA en wat betekent het voor jou?\n\nAls eerstejaars student ontvang je aan het einde van dit studiejaar een Bindend Studieadvies (BSA). Dit advies is gebaseerd op het aantal studiepunten (EC) dat je dit jaar hebt behaald. De norm is 45 EC. Haal je die niet, dan kun je de opleiding niet voortzetten. Loop je tegen problemen aan die invloed hebben op je studie, zoals ziekte of persoonlijke omstandigheden? Meld dit dan zo vroeg mogelijk bij je studieadviseur — wacht hier niet mee tot het einde van het jaar. Heb je vragen over het BSA? Bekijk de uitgebreide uitleg in de studiegids of neem contact op met de studentenbalie."
+      },
+      {
+        type: "meta",
+        content: "Wat normaal een uur uitpluizen kost, is hier in twee prompts gedaan. De juridische tekst blijft ongewijzigd; jij hebt gewoon de vertaalslag gemaakt.\n\nDit werkt ook voor:\n• Wijzigingen in de OER van jaar op jaar uitleggen aan studenten\n• Examenreglementartikelen omzetten naar een heldere instructie\n• Ministeriele besluiten vertalen naar facultaire gevolgen voor je team"
+      }
+    ]
+  },
+  {
+    id: "escalerende-studentmail",
+    title: "Escalerende Studentmail",
+    icon: "🔥",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Je krijgt een boze, emotionele of juridisch dreigende mail van een student. Hoe reageer je op een manier die de-escaleert, empathisch is, maar ook grenzen stelt en geen toezeggingen doet die je niet kunt waarmaken? AI helpt je de toon en inhoud precies goed te krijgen."
+      },
+      {
+        type: "context",
+        label: "📧 De mail van de student",
+        content: "Van: t.vanderberg@student.uva.nl\nOnderwerp: ONACCEPTABEL - cijfer tentamen\n\nIk ben het volledig oneens met mijn cijfer voor het tentamen Organisatiekunde van 14 februari. Ik heb een 4,8 gekregen terwijl ik zeker weet dat ik meer dan genoeg vragen goed heb. Ik heb al mijn aantekeningen en ik weet 100% zeker dat mijn antwoorden correct waren.\n\nIk heb vorige week al een mail gestuurd en NIEMAND heeft gereageerd. Dit is totaal onprofessioneel. Ik dreig nu al twee vakken te moeten herhalen door dit ene cijfer en mijn BSA is in gevaar. Als dit niet wordt opgelost ga ik naar de ombudspersoon en zal ik officieel bezwaar maken. Ik eis een inzage en een hercorrectie.\n\nT. van den Berg"
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Help me een antwoord schrijven op deze mail. Ik wil:\n- Begrip tonen voor de frustratie zonder de klacht te erkennen\n- Uitleggen wat de officiële procedure is voor inzage en bezwaar\n- Geen toezeggingen doen over hercorrectie\n- De toon de-escaleren maar wel professioneel en duidelijk blijven\n- Vermelden dat de eerdere mail niet is aangekomen (technisch probleem gehad met mailbox)"
+      },
+      {
+        type: "assistant",
+        label: "Concept-antwoord",
+        content: "Beste T. van den Berg,\n\nDank voor je mail. Ik begrijp dat je je zorgen maakt over je cijfer, zeker gezien de gevolgen die dit mogelijk heeft voor je studievoortgang. Dat is een vervelende situatie en ik neem je bericht serieus.\n\nIk wil je alvast laten weten dat je vorige mail ons helaas niet heeft bereikt; we hebben technische problemen gehad met de mailbox en daardoor zijn enkele berichten niet aangekomen. Excuses voor het ongemak dat dit heeft veroorzaakt.\n\nWat betreft je vraag over het cijfer: de juiste stap is een formele inzage in het gecorrigeerde werk. Via inzage kun je je antwoorden terugzien en vergelijken met het correctiemodel. Als je daarna nog steeds van mening bent dat er een fout is gemaakt, kun je een verzoek tot heroverweging indienen bij de examencommissie.\n\nJe kunt een inzage aanvragen via [link/e-mailadres examencommissie]. Inzagemomenten worden doorgaans binnen twee weken na het tentamen gepland.\n\nMocht je na de inzage een officieel bezwaar willen indienen, dan staat de weg naar het College van Beroep voor de Examens open. Je studieadviseur kan je daarin ondersteunen.\n\nIk hoop je hiermee voldoende te hebben geïnformeerd.\n\nMet vriendelijke groet,\n[Naam]\nOnderwijs Administratie FMG"
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Goed. Maar de student heeft het over BSA-gevaar. Voeg een korte alinea toe die aangeeft dat hij contact kan opnemen met zijn studieadviseur voor de persoonlijke situatie, zonder dat we zelf uitspraken doen over het BSA."
+      },
+      {
+        type: "assistant",
+        label: "Aangepaste versie met BSA-verwijzing",
+        content: "Beste T. van den Berg,\n\nDank voor je mail. Ik begrijp dat je je zorgen maakt over je cijfer, zeker gezien de gevolgen die dit mogelijk heeft voor je studievoortgang. Dat is een vervelende situatie en ik neem je bericht serieus.\n\nIk wil je alvast laten weten dat je vorige mail ons helaas niet heeft bereikt; we hebben technische problemen gehad met de mailbox en daardoor zijn enkele berichten niet aangekomen. Excuses voor het ongemak dat dit heeft veroorzaakt.\n\nWat betreft je vraag over het cijfer: de juiste stap is een formele inzage in het gecorrigeerde werk. Via inzage kun je je antwoorden terugzien en vergelijken met het correctiemodel. Als je daarna nog steeds van mening bent dat er een fout is gemaakt, kun je een verzoek tot heroverweging indienen bij de examencommissie. Je kunt een inzage aanvragen via [link/e-mailadres examencommissie].\n\nJe noemt ook je BSA. Voor vragen over je persoonlijke studievoortgang en wat dit betekent voor jouw situatie, is je studieadviseur de aangewezen persoon. Die kan je op basis van je volledige dossier goed adviseren. Je kunt een afspraak maken via [link].\n\nMocht je na de inzage een officieel bezwaar willen indienen, dan staat de weg naar het College van Beroep voor de Examens open.\n\nMet vriendelijke groet,\n[Naam]\nOnderwijs Administratie FMG"
+      },
+      {
+        type: "meta",
+        content: "Wat AI hier doet is niet het besluit nemen — dat doe jij. AI helpt je de toon te vinden tussen empathie en duidelijkheid, precies de woorden te kiezen die niet escaleren maar ook geen verkeerde verwachtingen scheppen.\n\nDit werkt ook voor:\n• Mails van ouders over studieproblemen van hun kind\n• Klachten over roosters, locaties of examenomstandigheden\n• Situaties waar een student dreigt met media of klachtenprocedures\n• Eerste concepten voor een officieel besluit of afwijzing"
+      }
+    ]
+  },
+  {
+    id: "data-naar-rapportage",
+    title: "Data → Rapportage",
+    icon: "📊",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Je hebt ruwe evaluatiecijfers, NSE-data, tentamenresultaten of voortgangsgegevens. Normaal zit je uren te schrijven aan een paragraaf voor een jaarverslag, managementrapportage of accreditatiedossier. AI zet ruwe getallen om in gestructureerde, professionele tekst."
+      },
+      {
+        type: "context",
+        label: "📋 Ruwe data",
+        content: "NSE-resultaten Psychologie 2025-2026 (bachelor)\n\nOverall tevredenheid: 3.7/5 (landelijk gemiddelde: 3.6)\nOnderwijskwaliteit: 3.9/5\nStudiebegeleiding: 3.4/5 (landelijk: 3.5)\nFaciliteiten: 3.6/5\nRespons: 412 studenten (68%, vorig jaar 61%)\n\nThema's uit open vragen:\n- Positief: docenten betrokken en bereikbaar, goede balans theorie/praktijk\n- Negatief: studie-informatievoorziening onduidelijk bij vakwisselingen, wachttijden bij studentenbalie\n\nExtra intern:\n- Uitval jaar 1: 24% (vorig jaar 28%)\n- BSA-grens niet gehaald: 18% (vorig jaar 22%)\n- Gemiddelde studieduur bachelor: 3,4 jaar (target: 3 jaar)"
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Schrijf op basis van deze data een paragraaf voor het jaarverslag van de opleiding Psychologie. De toon moet professioneel en zakelijk zijn, gericht op een stuurgroep of faculteitsbestuur. Benoem zowel de positieve ontwikkelingen als de aandachtspunten. Maximaal 200 woorden."
+      },
+      {
+        type: "assistant",
+        label: "Jaarverslag-paragraaf",
+        content: "Studenttevredenheid en studieresultaten Psychologie 2025-2026\n\nDe overall studenttevredenheid voor de bacheloropleiding Psychologie bedraagt 3,7 op 5, licht boven het landelijk gemiddelde van 3,6. De respons op de NSE steeg naar 68 procent (vorig jaar 61 procent), wat de betrouwbaarheid van de resultaten vergroot. Studenten waarderen met name de betrokkenheid en bereikbaarheid van docenten en de goede balans tussen theorie en praktijk.\n\nAandachtspunten betreffen de studiebegeleidingscore (3,4; onder het landelijk gemiddelde van 3,5) en de informatievoorziening rondom vakwisselingen. Ook de wachttijden bij de studentenbalie worden in open antwoorden als knelpunt genoemd.\n\nDe studieresultaten laten een positieve trend zien: de eerstejaarsuitval daalde van 28 naar 24 procent en het percentage studenten dat de BSA-norm niet haalt nam af van 22 naar 18 procent. De gemiddelde studieduur van 3,4 jaar vraagt nog aandacht ten opzichte van de streefwaarde van 3 jaar.\n\nVoor het komend jaar wordt ingezet op verbetering van de informatiestromen rondom vakwijzigingen en het vergroten van de capaciteit bij de studentenbalie."
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Maak ook een kortere versie voor in een presentatie aan het faculteitsbestuur: 4 bullets met kernboodschappen, één positief, één zorgpunt, één trend en één actie."
+      },
+      {
+        type: "assistant",
+        label: "Presentatieversie",
+        content: "Kernboodschappen NSE Psychologie 2025-2026:\n\n✅ Tevredenheid boven landelijk gemiddelde (3,7 vs 3,6), met name op onderwijskwaliteit en docentbetrokkenheid\n\n⚠️ Studiebegeleiding en informatievoorziening bij vakwisselingen scoren onder de maat; studenten melden wachttijden bij de balie\n\n📈 Positieve trend: eerstejaarsuitval gedaald van 28% naar 24%, minder studenten onder BSA-norm\n\n🎯 Actie 2026: gerichte verbetering van de informatiestromen rondom vakwijzigingen + capaciteitsonderzoek studentenbalie"
+      },
+      {
+        type: "meta",
+        content: "Van ruwe getallen naar twee bruikbare producten in twee prompts. De analyse deed jij al door de data te verzamelen; de formulering doet de AI.\n\nDit werkt ook voor:\n• NVAO-zelfevaluatiedocumenten: feiten aanleveren, AI schrijft de onderbouwing\n• Kwartaalrapportages voor de decaan\n• Managementsamenvatting van evaluatieresultaten per vak\n• Vergelijking van meerdere jaren of opleidingen naast elkaar"
+      }
+    ]
+  },
+
+  // ── Scenario 12: Canvas API code verbeteren ──────────────────────────────
+  {
+    id: "canvas-api-code",
+    title: "Canvas API: Code Verbeteren",
+    icon: "🖥️",
+    steps: [
+      {
+        type: "meta",
+        content: "Use case: Je hebt een Python-scriptje geschreven (of gekopieerd van internet) om via de Canvas API cursusinformatie of inschrijvingen op te halen. Het werkt, maar net niet helemaal — er zit geen foutafhandeling in, de structuur is onoverzichtelijk, en je weet niet hoe je pagina's doorloopt. AI legt uit wat er beter kan én herschrijft het script voor je."
+      },
+      {
+        type: "context",
+        label: "📎 Jouw huidige script (canvas_export.py)",
+        content: "import requests\n\nTOKEN = 'mijn-api-token'\nBASE = 'https://canvas.uva.nl/api/v1'\n\ndef get_courses():\n    r = requests.get(BASE + '/courses', headers={'Authorization': 'Bearer ' + TOKEN})\n    data = r.json()\n    for c in data:\n        print(c['name'], c['id'])\n\ndef get_students(course_id):\n    r = requests.get(BASE + '/courses/' + course_id + '/enrollments', headers={'Authorization': 'Bearer ' + TOKEN})\n    data = r.json()\n    for s in data:\n        print(s['user']['name'])\n\nget_courses()\nget_students('112233')"
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Dit script haalt cursussen en inschrijvingen op via de Canvas API. Het werkt, maar ik weet dat het beter kan. Verbeter het script: voeg foutafhandeling toe, zorg dat paginering werkt (de API geeft soms maar 10 resultaten), gebruik een nette structuur, en voeg commentaar toe zodat een collega het ook begrijpt. Zet het API-token in een omgevingsvariabele."
+      },
+      {
+        type: "assistant",
+        label: "Verbeterd script",
+        content: "import os\nimport requests\n\n# ── Configuratie ────────────────────────────────────────────────\n# Sla je token op als omgevingsvariabele, nooit hardcoded in de code:\n#   export CANVAS_TOKEN='jouw-token'\nTOKEN = os.environ.get('CANVAS_TOKEN')\nBASE_URL = 'https://canvas.uva.nl/api/v1'\nHEADERS = {'Authorization': f'Bearer {TOKEN}'}\n\nif not TOKEN:\n    raise EnvironmentError('Zet CANVAS_TOKEN als omgevingsvariabele.')\n\n# ── Hulpfunctie: paginering ──────────────────────────────────────\ndef get_all_pages(url, params=None):\n    \"\"\"Haalt alle pagina's op van een Canvas API-endpoint.\"\"\"\n    results = []\n    while url:\n        response = requests.get(url, headers=HEADERS, params=params)\n        response.raise_for_status()  # gooit fout bij 4xx/5xx\n        results.extend(response.json())\n        # Canvas geeft de volgende pagina mee via de Link-header\n        next_url = None\n        link_header = response.headers.get('Link', '')\n        for part in link_header.split(','):\n            if 'rel=\"next\"' in part:\n                next_url = part.split(';')[0].strip().strip('<>')\n        url = next_url\n        params = None  # params zitten al in de next_url\n    return results\n\n# ── Cursussen ophalen ────────────────────────────────────────────\ndef get_courses():\n    \"\"\"Geeft een lijst van alle Canvas-cursussen terug.\"\"\"\n    courses = get_all_pages(f'{BASE_URL}/courses', params={'per_page': 100})\n    return [{'id': c['id'], 'naam': c.get('name', '—')} for c in courses]\n\n# ── Inschrijvingen ophalen ───────────────────────────────────────\ndef get_students(course_id):\n    \"\"\"Geeft alle ingeschreven studenten terug voor een cursus.\"\"\"\n    enrollments = get_all_pages(\n        f'{BASE_URL}/courses/{course_id}/enrollments',\n        params={'type[]': 'StudentEnrollment', 'per_page': 100}\n    )\n    return [e['user']['name'] for e in enrollments if 'user' in e]\n\n# ── Hoofdprogramma ───────────────────────────────────────────────\nif __name__ == '__main__':\n    print('=== Cursussen ===')\n    for course in get_courses():\n        print(f\"  [{course['id']}] {course['naam']}\")\n\n    course_id = '112233'\n    print(f'\\n=== Studenten in cursus {course_id} ===')\n    for naam in get_students(course_id):\n        print(f'  {naam}')"
+      },
+      {
+        type: "settings",
+        label: "💡 Wat er verbeterd is",
+        content: "✅ Token uit omgevingsvariabele — nooit meer hardcoded geheimen in code\n\n✅ Paginering via Link-header — haalt altijd álle resultaten op, ook bij grote cursussen\n\n✅ raise_for_status() — script stopt netjes bij een API-fout in plaats van stilletjes te falen\n\n✅ Docstrings en commentaar — collega kan het script lezen en aanpassen\n\n✅ Filtering op StudentEnrollment — geeft alleen studenten terug, geen docenten"
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Kun je er ook een exportfunctie aan toevoegen die de studenten van een cursus naar een CSV-bestand schrijft, met kolommen naam, e-mailadres en inschrijfdatum?"
+      },
+      {
+        type: "assistant",
+        label: "CSV-export toegevoegd",
+        content: "import csv\nfrom datetime import datetime\n\ndef export_students_csv(course_id, bestandsnaam=None):\n    \"\"\"Exporteert studentgegevens van een cursus naar een CSV-bestand.\"\"\"\n    if bestandsnaam is None:\n        datum = datetime.now().strftime('%Y%m%d')\n        bestandsnaam = f'studenten_{course_id}_{datum}.csv'\n\n    enrollments = get_all_pages(\n        f'{BASE_URL}/courses/{course_id}/enrollments',\n        params={'type[]': 'StudentEnrollment', 'per_page': 100}\n    )\n\n    with open(bestandsnaam, 'w', newline='', encoding='utf-8') as f:\n        writer = csv.DictWriter(f, fieldnames=['naam', 'email', 'inschrijfdatum'])\n        writer.writeheader()\n        for e in enrollments:\n            writer.writerow({\n                'naam': e.get('user', {}).get('name', '—'),\n                'email': e.get('user', {}).get('login_id', '—'),\n                'inschrijfdatum': e.get('created_at', '—')[:10]  # alleen de datum\n            })\n\n    print(f'✅ Geëxporteerd naar {bestandsnaam} ({len(enrollments)} studenten)')\n    return bestandsnaam\n\n# Gebruik:\nexport_students_csv('112233')\n# → studenten_112233_20260305.csv"
+      },
+      {
+        type: "meta",
+        content: "Drie prompts, en je hebt een robuust, leesbaar script dat ook door een collega te begrijpen is.\n\nAI is hier geen vervanging van een programmeur — jij schreef het origineel en begreep de context. AI deed het refactorwerk: patronen herkennen, best practices toepassen, uitleggen wat en waarom.\n\nDit werkt ook voor:\n• Scripts die SIS-data verwerken of koppelen aan Canvas\n• Automatisering van het aanmaken van cursusgroepen\n• Scripts voor het uitlezen van tentamenresultaten via de Grades API\n• Elke Python, bash of JavaScript snippet die 'werkt maar niet netjes is'"
+      }
+    ]
+  },
+
+  // ── Scenario 13: Artifact creation ───────────────────────────────────────
+  {
+    id: "artifact-creation",
+    title: "Artifact Creation",
+    icon: "📄",
+    steps: [
+      {
+        type: "meta",
+        content: "Normaal geeft AI antwoorden als tekst in de chat. Met de Artifact Creation plugin in UvA AI Chat gaat dat verder: AI genereert een echt bestand — een Excel-werkmap, een PowerPoint-presentatie, een PDF — dat je met één klik downloadt. Geen geknip en geplak, geen handmatig opmaken. Het bestand verschijnt als downloadkaart in de chat, klaar om te openen of door te sturen."
+      },
+      {
+        type: "plugin",
+        label: "🧩 Stap 1 — Plugin inschakelen via ⚙️ in de chat",
+        items: [
+          {
+            icon: "📄",
+            name: "Artifact Creation",
+            desc: "Genereert downloadbare bestanden (.xlsx, .pptx, .pdf, .csv, .html) als bijlage bij het antwoord. Activeer vóór je prompt.",
+            enabled: true
+          },
+          {
+            icon: "🔍",
+            name: "Web Search",
+            desc: "Doorzoekt het internet voor actuele informatie en bronnen.",
+            enabled: false
+          },
+          {
+            icon: "🖼️",
+            name: "Image Generation",
+            desc: "Genereert afbeeldingen op basis van een tekstbeschrijving.",
+            enabled: false
+          }
+        ]
+      },
+      {
+        type: "user",
+        label: "Jouw prompt",
+        content: "Maak een Excel-actieplan voor de volgende NSE-aandachtspunten van de opleiding Psychologie 2025-2026:\n\n1. Informatievoorziening bij vakwisselingen onduidelijk — prio HOOG\n2. Wachttijden studentenbalie te hoog — prio HOOG\n3. Studiebegeleiding onder landelijk gemiddelde — prio MIDDEL\n4. Gemiddelde studieduur 3,4 jaar (target 3 jaar) — prio MIDDEL\n\nGebruik 2 tabbladen:\n• 'Actiepunten' — kolommen: Aandachtspunt / Prioriteit / Concrete actie / Eigenaar / Deadline / Status\n• 'Voortgang' — een kwartaalmatrix (Q1–Q4) per aandachtspunt\n\nVul de actie en deadline alvast in per punt."
+      },
+      {
+        type: "artifact",
+        filename: "actieplan_nse_psychologie_2025-2026.xlsx",
+        filetype: "xlsx",
+        description: "Excel-werkmap · 2 tabbladen · ~24 KB",
+        preview: "Tabblad 'Actiepunten': 4 rijen, 6 kolommen — prioriteit en acties vooringevuld\nTabblad 'Voortgang': kwartaalmatrix Q1–Q4 per aandachtspunt"
+      },
+      {
+        type: "user",
+        label: "Vervolgprompt",
+        content: "Maak op basis van hetzelfde actieplan een PowerPoint voor het faculteitsbestuur. 5 slides: situatie, sterke punten, aandachtspunten, actieplan, beslispunten. Zakelijke stijl, UvA-rood als accentkleur, inclusief sprekersnoten."
+      },
+      {
+        type: "artifact",
+        filename: "nse_presentatie_faculteitsbestuur.pptx",
+        filetype: "pptx",
+        description: "PowerPoint-presentatie · 5 slides · ~420 KB",
+        preview: "Dia 1: Titelpagina  ·  Dia 2: Sterke punten  ·  Dia 3: Aandachtspunten\nDia 4: Actieplan  ·  Dia 5: Beslispunten — alle slides met sprekersnoten"
+      },
+      {
+        type: "settings",
+        label: "💡 Welke bestandstypen werkt Artifact Creation mee?",
+        content: "📊 .xlsx — actieplannen, NSE-matrices, roostertemplates, evaluatieoverzichten\n\n📑 .pptx — bestuurspresentaties, accreditatieslides, introductiedecks voor nieuwe studenten\n\n📄 .pdf — formele rapportages, procesbeschrijvingen, handleidingen\n\n📋 .csv — data-exports voor import in andere systemen (SIS, Canvas, etc.)\n\n🌐 .html — interactieve rapporten of dashboards die je direct in de browser opent\n\nTip: beschrijf in je prompt de structuur die je wilt — aantal tabbladen, kolomnamen, aantal slides, doelgroep. Hoe concreter, hoe bruikbaarder het resultaat direct."
+      },
+      {
+        type: "meta",
+        content: "Twee bruikbare bestanden uit drie prompts — klaar om te openen, invullen of door te sturen.\n\nArtifact Creation werkt het best als je denkt in producten: niet 'geef me informatie over X' maar 'maak me een [bestand] met [structuur] op basis van [inhoud]'. De plugin vertaalt jouw context automatisch naar een bestand dat aansluit bij wat je nodig hebt."
+      }
+    ]
+  }
+];
+
+// ============================================================================
+// SIDEBAR TIPS - shown on hover over a scenario in the sidebar
+// ============================================================================
+const SIDEBAR_TIPS = {
+  "email-draft": "Lange email chain ontvangen? Plak alles in de chat, geef kort je richting aan, en je hebt binnen een minuut een professioneel antwoord klaar.",
+  "draft-perfectioneren": "Je hebt al een concept geschreven. AI scherpt het aan qua toon, structuur en lengte — zonder jouw boodschap te veranderen.",
+  "meeting-notes": "Rommelige vergadernotities omzetten naar gestructureerde notulen met actiepunten, besluiten en eigenaren.",
+  "settings-showcase": "Overzicht van Custom Instructions, Memory en Persona's — de instellingen waarmee je AI structureel op jouw manier laat werken.",
+  "deze-presentatie": "Meta: hoe deze presentatie zelf gemaakt is met AI. Alle echte prompts die gebruikt zijn, stap voor stap.",
+  "prompt-stijl": "Tips en do's & don'ts over hoe je effectief promptt om het beste resultaat te krijgen.",
+  "studenten-checker": "Een persona die jouw teksten beoordeelt vanuit studentperspectief: begrijpelijk, compleet en vriendelijk genoeg?",
+  "schrijfstijl-bewaren": "AI jouw schrijfstijl laten leren en hergebruiken — inclusief vaste formats, notulensjablonen en teamtemplates.",
+  "oer-naar-studenttaal": "Formeel OER-jargon vertalen naar heldere, studentvriendelijke taal voor Canvas of de opleidingswebsite.",
+  "escalerende-studentmail": "Een boze of gefrustreerde studentmail beantwoorden: empathisch, zakelijk en de-escalerend.",
+  "data-naar-rapportage": "Ruwe cijfers (NSE, evaluaties, uitval) omzetten naar een professionele rapportagetekst of presentatiebullets.",
+  "canvas-api-code": "Een werkend maar rommelig Python-script verbeteren: foutafhandeling, paginering, leesbaarheid en CSV-export.",
+  "artifact-creation": "De Artifact Creation plugin in actie: AI genereert échte downloadbare bestanden — Excel, PowerPoint, PDF."
+};
+
+// ============================================================================
+// PROMPT TIPS - shown on hover over user prompts (per scenario, in order)
+// Explains WHY the prompt is structured this way and what you're steering on.
+// ============================================================================
+const PROMPT_TIPS = {
+  "email-draft": [
+    "Je geeft AI drie dingen: de volledige context (hele email chain), jouw rol (beleidsmedewerker), en de richting van je antwoord. Je schrijft de mail niet zelf — je stuurt alleen op de boodschap. Hoe meer context je meegeeft, hoe minder je achteraf hoeft te corrigeren.",
+    "Bijsturen op toon is makkelijker dan opnieuw beginnen. Je benoemt wat niet klopt ('te formeel') én geeft de richting ('we kennen elkaar goed'). Dit iteratieve proces is hoe je AI het best inzet — stap voor stap verfijnen, niet in één keer perfect verwachten."
+  ],
+  "draft-perfectioneren": [
+    "Je geeft je eigen tekst als startpunt mee — AI hoeft niet te raden naar de inhoud. Door expliciet te zeggen 'behoud mijn punten' voorkom je dat AI jouw boodschap herschrijft. Je stuurt hier op stijl en toon, niet op inhoud. Dat onderscheid is belangrijk.",
+    "Lengte is een veelvoorkomend probleem: AI maakt dingen vaak langer dan nodig. Door een concreet doel te noemen ('te lang voor een snelle mail') geef je AI een kader. Hoe specifieker je aangeeft wat er niet werkt, hoe gerichter de aanpassing."
+  ],
+  "meeting-notes": [
+    "Je geeft twee inputs: de agenda (structuur) en de rauwe notities (inhoud). De agenda dwingt AI om de notities in de juiste volgorde te plaatsen in plaats van zelf een structuur te verzinnen. Je vraagt expliciet om actiepunten en besluiten apart — zo krijg je iets bruikbaars, niet alleen een samenvatting.",
+    "Bullet points zijn niet altijd het beste format. Door te vragen om lopende tekst stuur je naar een format dat beter past bij formele notulen. Je benoemt ook de ontvanger (commissie) zodat AI de toon kan aanpassen. Formeel schrijven voor een commissie is anders dan een intern memo."
+  ],
+  "deze-presentatie": [
+    "Dit was de allereerste prompt. Merk op: de use cases staan er al in, de doelgroep is benoemd, en er wordt gevraagd om suggesties. Je hoeft niet alles in één keer te weten — laat AI meedenken over de invulling.",
+    "Antwoorden op vragen van AI hoeven niet perfect geformuleerd te zijn. Korte, duidelijke keuzes zijn genoeg. AI pakt de structuur op basis van jouw richting — je hoeft geen hele briefing te schrijven.",
+    "Scope uitbreiden kan altijd in een vervolgprompt. Je hoeft niet alles vooraf te bedenken. Het gesprek IS het ontwerpproces. Dit is een van de krachtigste aspecten van werken met AI: je bouwt iteratief.",
+    "Het woord 'modulair' is hier cruciaal. Door dit expliciet te benoemen krijg je een bestand dat je later makkelijk kunt aanpassen. Eén woord in je prompt kan het verschil maken tussen een wegwerpproduct en iets duurzaams.",
+    "Fouten melden is prima. AI kan debuggen als je beschrijft wat je ziet. Hoe specifieker ('DNS error, site can't be reached'), hoe sneller de oplossing. Je hoeft de oorzaak niet te kennen.",
+    "Een volledig nieuw scenario toevoegen door de complete inhoud te beschrijven — context, toon, doel, voorbeeld. Hoe concreter, hoe beter AI het in één keer goed genereert.",
+    "AI vragen om suggesties vanuit jouw vakgebied. Je geeft de kaders mee (onderwijsondersteuning, meerwaarde) en laat AI de creatieve invulling doen. Soms weet AI dingen die je zelf niet had bedacht — maar jij blijft de filter."
+  ],
+  "studenten-checker": [
+    "De persona is al ingesteld — je hoeft niet meer uit te leggen vanuit welk perspectief AI moet kijken. Je plakt alleen je tekst en vraagt om feedback. De specifieke checkpunten (toon, spelling, inhoud) dwingen een gestructureerd antwoord af in plaats van vage opmerkingen.",
+    "Na de feedback direct de verbeterde versie laten schrijven. Zo combineer je analyse en productie in twee stappen. Je hoeft de feedback niet zelf te verwerken — laat AI het doorvoeren, en jij keurt het resultaat."
+  ],
+  "schrijfstijl-bewaren": [
+    "Je geeft meerdere voorbeelden zodat AI patronen kan herkennen. Eén voorbeeld is te weinig; drie tot vijf geeft een betrouwbaar profiel. Je vraagt expliciet om een compact profiel van ~80 woorden — dat sla je op in Custom Instructions, zodat AI het altijd beschikbaar heeft.",
+    "Een korte prompt die werkt doordat je schrijfstijl al in de instellingen staat. Dit is de winst: je hoeft niet elke keer je stijl opnieuw te beschrijven. Eén keer instellen, altijd profiteren.",
+    "Nuance toevoegen: formele teksten hebben een ander register dan dagelijkse mails. Door dit onderscheid te benoemen leert AI wanneer welke variant past. Het is aanvoelen — en dat is precies wat je AI hier leert.",
+    "Formats zijn los van schrijfstijl. Door het template letterlijk te geven begrijpt AI de structuur onafhankelijk van de inhoud. Structuur en stijl zijn twee aparte knoppen waar je aan kunt draaien.",
+    "Werken met een extern opgelegd format + eigen stijl: je maakt expliciet dat het format leidend is maar je toon persoonlijk mag blijven. Dit is een subtiel maar belangrijk onderscheid — AI kan dat, als je het benoemt."
+  ],
+  "oer-naar-studenttaal": [
+    "Je benoemt drie dingen: de doelgroep (tweedejaarsstudent), het doel (begrijpelijk, geen jargon) en de restricties (inhoudelijk correct blijven). Die combinatie van vrijheid en begrenzing is wat een goede prompt maakt — je laat AI schrijven, maar binnen jouw kaders.",
+    "Hetzelfde vertaalde resultaat hergebruiken in een ander format (Canvas-bericht). Je hoeft niet opnieuw te vertalen — je stuurt alleen op de presentatie. Dit spaart tijd én houdt de inhoud consistent."
+  ],
+  "escalerende-studentmail": [
+    "Bij gevoelige mails stuur je op twee assen: toon ('empathisch maar zakelijk') én inhoud (verwijzen naar regeling, oplossing bieden). Je benoemt ook wat je niet wilt — defensief reageren. Sturen op wat je wél en niet wilt geeft AI een veel scherper kader dan alleen 'schrijf een antwoord'.",
+    "Een feit corrigeren dat AI niet kon weten. AI baseert zich op wat je aanlevert — als er context mist, vul je het aan. Dit is niet een fout van AI maar onderdeel van het proces. Iteratie is de norm, niet de uitzondering."
+  ],
+  "data-naar-rapportage": [
+    "Je geeft ruwe data + het gewenste format (paragraaf voor jaarverslag) + de doelgroep (stuurgroep) + de toon (zakelijk) + een woordlimiet (200). Elke beperking die je meegeeft maakt het resultaat bruikbaarder. Zonder woordlimiet schrijft AI altijd te veel.",
+    "Hetzelfde materiaal, ander product: van paragraaf naar bullets. Je benoemt exact de structuur die je wilt (4 bullets: positief, zorgpunt, trend, actie) zodat AI de juiste selectie maakt. Je stuurt op output-format, niet op inhoud."
+  ],
+  "canvas-api-code": [
+    "Je benoemt vier specifieke verbeterpunten: foutafhandeling, paginering, structuur, commentaar. Hoe specifieker je de problemen benoemt, hoe beter het resultaat — ook als je de oplossing zelf niet kent. AI is goed in 'maak dit beter op deze punten'.",
+    "Functionaliteit uitbreiden: je beschrijft het gewenste resultaat (CSV met kolommen naam, e-mail, inschrijfdatum) en laat AI de implementatie kiezen. Concreet benoemen welke kolommen je wilt voorkomt giswerk."
+  ],
+  "artifact-creation": [
+    "Je beschrijft het gewenste bestand als product: type (Excel), structuur (2 tabbladen met kolomnamen), en inhoud (NSE-aandachtspunten). Bij Artifact Creation geldt nog sterker: hoe concreter je de structuur omschrijft, hoe bruikbaarder het bestand direct uit de doos is.",
+    "Hetzelfde bronmateriaal, ander bestandstype. Je benoemt stijl, kleur, aantal slides en doelgroep — zo krijg je een presentatie die je direct kunt openen of met minimale aanpassingen kunt gebruiken. AI doet de opmaak, jij de inhoudelijke check."
+  ]
+};
+
+// ============================================================================
+// APP ENGINE - No need to edit below unless changing behavior
+// ============================================================================
+
+let activeScenarioId = SCENARIOS[0].id;
+let currentStep = -1;
+let typingInterval = null;
+let typingDone = false;
+
+function getScenario() {
+  return SCENARIOS.find(s => s.id === activeScenarioId);
+}
+
+function renderSidebar() {
+  const list = document.getElementById('scenario-list');
+  list.innerHTML = '';
+  const tip = document.getElementById('sidebar-tip');
+  SCENARIOS.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'scenario-btn' + (s.id === activeScenarioId ? ' active' : '');
+    btn.innerHTML = '<span class="icon">' + s.icon + '</span><span class="label">' + s.title + '</span>';
+    btn.onclick = (e) => { e.stopPropagation(); selectScenario(s.id); };
+    // Sidebar hover tooltip
+    if (SIDEBAR_TIPS[s.id]) {
+      btn.addEventListener('mouseenter', (e) => {
+        const rect = btn.getBoundingClientRect();
+        tip.innerHTML = '<div class="st-icon">' + s.icon + '</div><div class="st-title">' + escapeHtml(s.title) + '</div><div class="st-desc">' + escapeHtml(SIDEBAR_TIPS[s.id]) + '</div>';
+        tip.style.left = (rect.right + 12) + 'px';
+        tip.style.top = Math.min(rect.top, window.innerHeight - 140) + 'px';
+        tip.classList.add('visible');
+      });
+      btn.addEventListener('mouseleave', () => {
+        tip.classList.remove('visible');
+      });
+    }
+    list.appendChild(btn);
+  });
+}
+
+function selectScenario(id) {
+  clearTyping();
+  activeScenarioId = id;
+  currentStep = -1;
+  typingDone = false;
+  renderSidebar();
+  renderChat();
+  updateHeader();
+}
+
+function updateHeader() {
+  const sc = getScenario();
+  document.getElementById('hdr-icon').textContent = sc.icon;
+  document.getElementById('hdr-title').textContent = sc.title;
+  const total = sc.steps.length;
+  document.getElementById('hdr-step').textContent = currentStep >= 0
+    ? 'Stap ' + (currentStep + 1) + ' / ' + total
+    : 'Klik of druk op spatie om te starten';
+  const progress = total > 0 ? Math.max(0, (currentStep + 1) / total) * 100 : 0;
+  document.getElementById('progress-fill').style.width = progress + '%';
+}
+
+function clearTyping() {
+  if (typingInterval) { clearInterval(typingInterval); typingInterval = null; }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function renderChat() {
+  const sc = getScenario();
+  const container = document.getElementById('steps-container');
+  const titleScreen = document.getElementById('title-screen');
+  const endMsg = document.getElementById('end-msg');
+
+  container.innerHTML = '';
+
+  if (currentStep === -1) {
+    titleScreen.classList.remove('hidden');
+    endMsg.classList.add('hidden');
+    updateHeader();
+    return;
+  }
+  titleScreen.classList.add('hidden');
+
+  // Render all visible steps (past)
+  for (let i = 0; i < currentStep; i++) {
+    container.appendChild(createStepEl(sc.steps[i], true, false, i));
+  }
+
+  // Render current step
+  if (currentStep < sc.steps.length) {
+    const step = sc.steps[currentStep];
+    const el = createStepEl(step, false, true, currentStep);
+    container.appendChild(el);
+
+    // Typing animation for user steps
+    if (step.type === 'user') {
+      startTyping(el, step.content);
+    } else {
+      // Fade in
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => { el.classList.add('visible'); });
+      });
+    }
+  }
+
+  // End message
+  if (currentStep >= sc.steps.length - 1) {
+    endMsg.classList.remove('hidden');
+  } else {
+    endMsg.classList.add('hidden');
+  }
+
+  updateHeader();
+  scrollToBottom();
+}
+
+function createStepEl(step, isVisible, isCurrent, stepIndex) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'step step-' + step.type + (isVisible ? ' visible' : '');
+
+  // ── Artifact card ──────────────────────────────────────────────────
+  if (step.type === 'artifact') {
+    const icons = { xlsx: '📊', pptx: '📑', pdf: '📄', csv: '📋', html: '🌐' };
+    const icon = icons[step.filetype] || '📄';
+    if (step.label) {
+      wrapper.innerHTML = '<div class="step-label other-label">' + escapeHtml(step.label) + '</div>';
+    }
+    const card = document.createElement('div');
+    card.className = 'artifact-card';
+    card.innerHTML =
+      '<div class="af-header">' +
+        '<div class="af-icon-box ' + step.filetype + '">' + icon + '</div>' +
+        '<div>' +
+          '<div class="af-file-name">' + escapeHtml(step.filename) + '</div>' +
+          '<div class="af-file-desc">' + escapeHtml(step.description) + '</div>' +
+        '</div>' +
+      '</div>' +
+      (step.preview ? '<div class="af-preview">' + escapeHtml(step.preview) + '</div>' : '') +
+      '<div class="af-tag">✅ Gegenereerd door Artifact Creation</div>' +
+      '<button class="af-btn" onclick="showDemoModal(\'' + escapeHtml(step.filename).replace(/'/g, "\\'") + '\',\'' + step.filetype + '\')">⬇&nbsp; Download bestand</button>';
+    wrapper.appendChild(card);
+    if (isCurrent) {
+      wrapper.classList.add('fade-in');
+      requestAnimationFrame(() => { wrapper.classList.add('visible'); });
+    }
+    return wrapper;
+  }
+
+  // ── Plugin panel ───────────────────────────────────────────────────
+  if (step.type === 'plugin') {
+    if (step.label) {
+      wrapper.innerHTML = '<div class="step-label other-label">' + escapeHtml(step.label) + '</div>';
+    }
+    const panel = document.createElement('div');
+    panel.className = 'plugin-panel';
+    let panelHtml = '<div class="pp-header"><span class="pp-title">🧩 Plugins</span><span class="pp-link">Beheren</span></div>';
+    (step.items || []).forEach(function(item) {
+      panelHtml +=
+        '<div class="plugin-item">' +
+          '<div class="pi-emoji">' + (item.icon || '🧩') + '</div>' +
+          '<div class="pi-body">' +
+            '<div class="pi-name">' + escapeHtml(item.name) + '</div>' +
+            '<div class="pi-desc">' + escapeHtml(item.desc) + '</div>' +
+          '</div>' +
+          '<div class="pi-toggle ' + (item.enabled ? 'on' : 'off') + '"></div>' +
+        '</div>';
+    });
+    panel.innerHTML = panelHtml;
+    wrapper.appendChild(panel);
+    if (isCurrent) {
+      wrapper.classList.add('fade-in');
+      requestAnimationFrame(() => { wrapper.classList.add('visible'); });
+    }
+    return wrapper;
+  }
+
+  // ── Default (user / assistant / context / settings / meta) ────────
+  let html = '';
+  if (step.label) {
+    const labelClass = step.type === 'user' ? 'step-label user-label' : 'step-label other-label';
+    html += '<div class="' + labelClass + '">' + escapeHtml(step.label) + '</div>';
+  }
+  html += '<div class="bubble">' + escapeHtml(step.content) + '</div>';
+
+  // ── Prompt tip for user steps ────────────────────────────────────
+  if (step.type === 'user' && typeof stepIndex === 'number') {
+    const sc = getScenario();
+    const tips = PROMPT_TIPS[sc.id];
+    if (tips) {
+      // Count which user-step this is (0-based)
+      let userIdx = 0;
+      for (let i = 0; i < stepIndex; i++) {
+        if (sc.steps[i].type === 'user') userIdx++;
+      }
+      if (tips[userIdx]) {
+        html += '<div class="prompt-tip"><div class="prompt-tip-inner">' +
+          '<div class="pt-label">💡 Waarom zo geprompt?</div>' +
+          '<div class="pt-text">' + escapeHtml(tips[userIdx]) + '</div>' +
+          '</div></div>';
+      }
+    }
+  }
+
+  wrapper.innerHTML = html;
+
+  if (isCurrent && step.type !== 'user') {
+    wrapper.classList.add('fade-in');
+    requestAnimationFrame(() => { wrapper.classList.add('visible'); });
+  }
+
+  return wrapper;
+}
+
+function showDemoModal(filename, filetype) {
+  const icons = { xlsx: '📊', pptx: '📑', pdf: '📄', csv: '📋', html: '🌐' };
+  const labels = { xlsx: 'Excel-werkmap', pptx: 'PowerPoint-presentatie', pdf: 'PDF-document', csv: 'CSV-bestand', html: 'HTML-rapport' };
+  document.getElementById('dm-icon').textContent = icons[filetype] || '📄';
+  document.getElementById('dm-filename').textContent = filename;
+  document.getElementById('dm-body').innerHTML =
+    'In de echte <strong>UvA AI Chat</strong> genereert de Artifact Creation plugin nu een echt <strong>' + (labels[filetype] || 'bestand') + '</strong> en slaat het op op je computer.<br><br>' +
+    'Dit is een interactieve demo — de downloadknop laat zien hoe het in de praktijk werkt.';
+  document.getElementById('demo-modal').classList.remove('hidden');
+}
+
+function hideDemoModal() {
+  document.getElementById('demo-modal').classList.add('hidden');
+}
+
+function startTyping(el, fullText) {
+  clearTyping();
+  typingDone = false;
+  const bubble = el.querySelector('.bubble');
+  let i = 0;
+
+  // Make it visible immediately for typing
+  el.classList.add('visible');
+
+  typingInterval = setInterval(() => {
+    i++;
+    bubble.innerHTML = escapeHtml(fullText.slice(0, i)) + '<span class="cursor-blink">&#8203;</span>';
+    if (i >= fullText.length) {
+      clearTyping();
+      bubble.innerHTML = escapeHtml(fullText);
+      typingDone = true;
+    }
+    scrollToBottom();
+  }, 14);
+}
+
+function skipTyping() {
+  if (typingInterval) {
+    clearTyping();
+    const sc = getScenario();
+    const step = sc.steps[currentStep];
+    const container = document.getElementById('steps-container');
+    const el = container.lastElementChild;
+    if (el) {
+      const bubble = el.querySelector('.bubble');
+      bubble.innerHTML = escapeHtml(step.content);
+    }
+    typingDone = true;
+  }
+}
+
+function scrollToBottom() {
+  const chat = document.getElementById('chat');
+  setTimeout(() => { chat.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' }); }, 50);
+}
+
+function goNext() {
+  const sc = getScenario();
+  // If currently typing, skip to end
+  if (typingInterval) {
+    skipTyping();
+    return;
+  }
+  if (currentStep < sc.steps.length - 1) {
+    currentStep++;
+    renderChat();
+  }
+}
+
+function goBack() {
+  clearTyping();
+  if (currentStep > -1) {
+    currentStep--;
+    renderChat();
+  }
+}
+
+// Keyboard
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') {
+    e.preventDefault();
+    goNext();
+  } else if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+    e.preventDefault();
+    goBack();
+  }
+});
+
+// Init
+renderSidebar();
+renderChat();
+updateHeader();
+</script>
+
+<!-- Sidebar hover tooltip -->
+<div id="sidebar-tip"></div>
+
+<!-- Demo modal: shown when artifact download button is clicked -->
+<div id="demo-modal" class="hidden" onclick="hideDemoModal()">
+  <div class="dm-box" onclick="event.stopPropagation()">
+    <div class="dm-icon" id="dm-icon">📥</div>
+    <div class="dm-title">Dit is een demo</div>
+    <div class="dm-filename" id="dm-filename"></div>
+    <div class="dm-body" id="dm-body"></div>
+    <button class="dm-close" onclick="hideDemoModal()">Begrepen</button>
+  </div>
+</div>
+</body>
+</html>
